@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Prototipe Endless Runner 3D - Lingkungan Kota (9:16)</title>
+    <!-- Memuat Tailwind CSS untuk tata letak antarmuka responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Wadah utama memastikan rasio 9:16 di layar desktop maupun penuh di layar ponsel */
+        #shorts-viewport {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: calc(100vh * (9 / 16));
+            aspect-ratio: 9 / 16;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+            overflow: hidden;
+            background: #1a2436;
+        }
+
+        /* Jika layar lebih sempit dari rasio 9:16 (seperti beberapa smartphone modern) */
+        @media (max-aspect-ratio: 9/16) {
+            #shorts-viewport {
+                max-width: 100vw;
+                height: 100vh;
+            }
+        }
+
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+        }
+
+        /* Efek kaca buram halus untuk elemen kontrol */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center w-screen h-screen bg-slate-950">
+
+    <!-- Bingkai Vertikal 9:16 (Format YouTube Shorts) -->
+    <div id="shorts-viewport" class="rounded-none sm:rounded-2xl border-0 sm:border sm:border-slate-800">
+        
+        <!-- Wadah Canvas 3D -->
+        <div id="canvas-container" class="w-full h-full"></div>
+
+        <!-- Overlay Informasi & Kontrol Minimalis (Tidak mengganggu visual utama) -->
+        <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none">
+            <div class="glass-panel px-3 py-2 rounded-xl text-white">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-xs font-bold tracking-wider uppercase text-slate-200">City Environment</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Rasio 9:16 • 3 Jalur • 60 FPS</p>
+            </div>
+
+            <!-- Tombol Ganti Suasana (Siang / Senja) -->
+            <button id="btn-theme" class="pointer-events-auto glass-panel hover:bg-slate-800/80 active:scale-95 transition-all text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-lg">
+                <span id="theme-icon">🌇</span>
+                <span id="theme-label">Senja</span>
+            </button>
+        </div>
+
+        <!-- Kontrol Jalur & Info Kamera di Bagian Bawah -->
+        <div class="absolute bottom-5 left-4 right-4 flex flex-col items-center gap-2.5 pointer-events-none">
+            <div class="glass-panel px-3.5 py-1.5 rounded-full text-[11px] text-slate-300 text-center">
+                Geser / Klik Kiri-Kanan untuk pindah jalur • Seret layar untuk putar kamera
+            </div>
+            
+            <!-- Tombol Uji Pindah Jalur (3 Jalur) -->
+            <div class="flex gap-3 pointer-events-auto">
+                <button id="btn-left" class="glass-panel hover:bg-white/20 active:scale-90 transition-all text-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg" aria-label="Jalur Kiri">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <button id="btn-center" class="glass-panel hover:bg-white/20 active:scale-90 transition-all text-white px-4 h-12 rounded-2xl flex items-center justify-center text-xs font-bold tracking-wider uppercase shadow-lg">
+                    Tengah
+                </button>
+                <button id="btn-right" class="glass-panel hover:bg-white/20 active:scale-90 transition-all text-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-lg" aria-label="Jalur Kanan">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * PROTOTIPE LINGKUNGAN KOTA 3D ENDLESS RUNNER (9:16)
+         * Arsitektur:
+         * 1. Inisialisasi Scene, Kamera Perspektif (rasio dinamis 9:16), dan Renderer dengan Shadow Map.
+         * 2. Pembuatan Tekstur Prosedural via Canvas 2D (Aspal realistis, marka 3 jalur, fasad jendela gedung, trotoar).
+         * 3. Sistem Object Pooling (Chunk Jalan & Gedung) yang bergerak menuju kamera (+Z) untuk menciptakan ilusi lari tanpa batas.
+         * 4. Karakter Placeholder 3D dengan animasi lari prosedural (ayunan lengan & kaki).
+         * 5. Kontrol kamera interaktif (mouse/touch drag) dan perpindahan 3 jalur halus.
+         */
+
+        // --- KONFIGURASI UTAMA ---
+        const CONFIG = {
+            laneWidth: 3.0,            // Lebar masing-masing jalur (total jalan = 3 * 3.0 = 9.0 unit)
+            roadWidth: 9.0,            // Total lebar jalan aspal
+            sidewalkWidth: 3.2,        // Lebar trotoar kiri dan kanan
+            chunkLength: 30,           // Panjang satu segmen jalan
+            numChunks: 8,              // Jumlah segmen aktif (total jarak pandang = 240 unit)
+            runSpeed: 22.0,            // Kecepatan lari lingkungan (unit per detik)
+            cameraBasePos: { x: 0, y: 4.6, z: 7.8 },
+            cameraLookAt: { x: 0, y: 1.8, z: -12 }
+        };
+
+        // Variabel Global Three.js
+        let scene, camera, renderer;
+        let sunLight, hemiLight, ambientLight;
+        let worldChunks = [];
+        let playerGroup, leftLeg, rightLeg, leftArm, rightArm, torso, head;
+        
+        // State Karakter & Kamera
+        let currentLane = 0; // -1 (Kiri), 0 (Tengah), 1 (Kanan)
+        let targetPlayerX = 0;
+        let runCycleTime = 0;
+        let isSunsetMode = true;
+
+        // State Rotasi Kamera Interaktif (Mouse/Touch)
+        let isDraggingCamera = false;
+        let prevPointerX = 0;
+        let prevPointerY = 0;
+        let camYawOffset = 0;
+        let camPitchOffset = 0;
+
+        // Kumpulan Tekstur Prosedural
+        const proceduralTextures = {};
+
+        /**
+         * Membuat tekstur prosedural menggunakan HTML5 Canvas agar tidak bergantung pada aset eksternal
+         * dan memberikan detail semi-realistis pada permukaan kota.
+         */
+        function createProceduralTextures() {
+            // 1. Tekstur Jalan Raya Aspal 3 Jalur + Marka Jalan
+            const roadCanvas = document.createElement('canvas');
+            roadCanvas.width = 512;
+            roadCanvas.height = 512;
+            const rCtx = roadCanvas.getContext('2d');
+
+            // Warna dasar aspal gelap bertekstur
+            rCtx.fillStyle = '#262930';
+            rCtx.fillRect(0, 0, 512, 512);
+
+            // Noise butiran aspal
+            for (let i = 0; i < 18000; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const shade = Math.floor(30 + Math.random() * 25);
+                rCtx.fillStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
+                rCtx.fillRect(x, y, 2, 2);
+            }
+
+            // Jejak ban tipis di tengah masing-masing dari 3 jalur
+            const laneCenters = [85, 256, 427];
+            laneCenters.forEach(cx => {
+                const grad = rCtx.createLinearGradient(cx - 35, 0, cx + 35, 0);
+                grad.addColorStop(0, 'rgba(15,17,22,0)');
+                grad.addColorStop(0.5, 'rgba(15,17,22,0.38)');
+                grad.addColorStop(1, 'rgba(15,17,22,0)');
+                rCtx.fillStyle = grad;
+                rCtx.fillRect(cx - 35, 0, 70, 512);
+            });
+
+            // Garis tepi jalan (Kuning / Putih solid di pinggir aspal)
+            rCtx.fillStyle = '#eab308'; // Kuning marka tepi
+            rCtx.fillRect(14, 0, 8, 512);
+            rCtx.fillRect(490, 0, 8, 512);
+
+            // Marka pemisah 3 jalur (2 garis putus-putus putih)
+            rCtx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+            const dividerX1 = 170;
+            const dividerX2 = 342;
+            for (let y = 20; y < 512; y += 128) {
+                rCtx.fillRect(dividerX1 - 4, y, 8, 68);
+                rCtx.fillRect(dividerX2 - 4, y, 8, 68);
+            }
+
+            const roadTex = new THREE.CanvasTexture(roadCanvas);
+            roadTex.wrapS = THREE.RepeatWrapping;
+            roadTex.wrapT = THREE.RepeatWrapping;
+            roadTex.repeat.set(1, 3);
+            roadTex.anisotropy = 8;
+            proceduralTextures.road = roadTex;
+
+            // 2. Tekstur Trotoar Paving Beton
+            const swCanvas = document.createElement('canvas');
+            swCanvas.width = 256;
+            swCanvas.height = 256;
+            const sCtx = swCanvas.getContext('2d');
+            sCtx.fillStyle = '#94a3b8';
+            sCtx.fillRect(0, 0, 256, 256);
+
+            // Pola ubin trotoar
+            sCtx.strokeStyle = '#64748b';
+            sCtx.lineWidth = 3;
+            const step = 64;
+            for (let x = 0; x <= 256; x += step) {
+                sCtx.beginPath();
+                sCtx.moveTo(x, 0);
+                sCtx.lineTo(x, 256);
+                sCtx.stroke();
+            }
+            for (let y = 0; y <= 256; y += step) {
+                sCtx.beginPath();
+                sCtx.moveTo(0, y);
+                sCtx.lineTo(256, y);
+                sCtx.stroke();
+            }
+            const swTex = new THREE.CanvasTexture(swCanvas);
+            swTex.wrapS = THREE.RepeatWrapping;
+            swTex.wrapT = THREE.RepeatWrapping;
+            swTex.repeat.set(2, 10);
+            proceduralTextures.sidewalk = swTex;
+
+            // 3. Variasi Tekstur Fasad Gedung Perkotaan (Jendela Kaca & Beton)
+            proceduralTextures.buildings = [
+                createBuildingFacadeTexture('#334155', '#38bdf8', '#fef08a'), // Modern kaca biru & lampu hangat
+                createBuildingFacadeTexture('#475569', '#bae6fd', '#fde047'), // Perkantoran abu-abu terang
+                createBuildingFacadeTexture('#57534e', '#e2e8f0', '#fed7aa'), // Beton hangat / apartemen
+                createBuildingFacadeTexture('#1e293b', '#7dd3fc', '#fef9c3')  // Pencakar langit gelap elegan
+            ];
+        }
+
+        /**
+         * Helper pembuat tekstur jendela gedung bertingkat
+         */
+        function createBuildingFacadeTexture(wallColor, glassColor, litColor) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Dinding utama
+            ctx.fillStyle = wallColor;
+            ctx.fillRect(0, 0, 256, 512);
+
+            // Garis struktural antar lantai
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            for (let y = 0; y < 512; y += 32) {
+                ctx.fillRect(0, y, 256, 4);
+            }
+
+            // Grid jendela
+            const cols = 4;
+            const rows = 14;
+            const padX = 14;
+            const padY = 10;
+            const winW = (256 - padX * (cols + 1)) / cols;
+            const winH = (512 - padY * (rows + 1)) / rows;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const wx = padX + c * (winW + padX);
+                    const wy = padY + r * (winH + padY);
+
+                    // Beberapa jendela menyala hangat, sisanya memantulkan langit
+                    const isLit = Math.random() > 0.68;
+                    ctx.fillStyle = isLit ? litColor : glassColor;
+                    ctx.fillRect(wx, wy, winW, winH);
+
+                    // Bingkai jendela tipis
+                    ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(wx, wy, winW, winH);
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        /**
+         * Inisialisasi utama Scene, Kamera, Pencahayaan, dan Objek
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            // 1. Buat Scene & Kabut Atmosferik (Fog) untuk kedalaman kota
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1e293b);
+            scene.fog = new THREE.FogExp2(0x1e293b, 0.0085);
+
+            // 2. Kamera Orang Ketiga (FOV 58 cocok untuk layar vertikal 9:16 agar 3 jalur & gedung tinggi terlihat megah)
+            camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 260);
+            camera.position.set(CONFIG.cameraBasePos.x, CONFIG.cameraBasePos.y, CONFIG.cameraBasePos.z);
+
+            // 3. WebGL Renderer dengan Anti-aliasing & Bayangan Halus
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.1;
+            container.appendChild(renderer.domElement);
+
+            // 4. Siapkan Tekstur Prosedural
+            createProceduralTextures();
+
+            // 5. Pencahayaan Semi-Realistis
+            setupLighting();
+
+            // 6. Bangun Segmen Jalan & Gedung Perkotaan (Looping)
+            buildCityChunks();
+
+            // 7. Bangun Karakter Pelari (Tampak Belakang)
+            buildRunnerCharacter();
+
+            // 8. Pasang Event Listener (Resize, Kontrol Jalur, Putar Kamera)
+            setupEvents();
+
+            // Terapkan tema awal (Senja Perkotaan)
+            applyAtmosphereTheme(true);
+        }
+
+        /**
+         * Mengatur pencahayaan matahari, langit (Hemisphere), dan bayangan
+         */
+        function setupLighting() {
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+            scene.add(ambientLight);
+
+            hemiLight = new THREE.HemisphereLight(0xfdba74, 0x1e293b, 0.65);
+            hemiLight.position.set(0, 50, 0);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xffedd5, 1.35);
+            sunLight.position.set(28, 45, 22);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            sunLight.shadow.camera.near = 5;
+            sunLight.shadow.camera.far = 140;
+            const d = 35;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+        }
+
+        /**
+         * Mengubah suasana pencahayaan antara Senja Perkotaan (Golden Hour) dan Siang Cerah
+         */
+        function applyAtmosphereTheme(sunset) {
+            isSunsetMode = sunset;
+            const btnLabel = document.getElementById('theme-label');
+            const btnIcon = document.getElementById('theme-icon');
+
+            if (sunset) {
+                // Suasana Senja Dramatis
+                scene.background.setHex(0x281e36);
+                scene.fog.color.setHex(0x281e36);
+                hemiLight.color.setHex(0xfb923c);
+                hemiLight.groundColor.setHex(0x1e1b4b);
+                sunLight.color.setHex(0xffedd5);
+                sunLight.intensity = 1.4;
+                btnLabel.textContent = 'Senja';
+                btnIcon.textContent = '🌇';
+            } else {
+                // Suasana Siang Cerah
+                scene.background.setHex(0x7dd3fc);
+                scene.fog.color.setHex(0xbae6fd);
+                hemiLight.color.setHex(0xe0f2fe);
+                hemiLight.groundColor.setHex(0x334155);
+                sunLight.color.setHex(0xffffff);
+                sunLight.intensity = 1.25;
+                btnLabel.textContent = 'Siang';
+                btnIcon.textContent = '☀️';
+            }
+        }
+
+        /**
+         * Membangun segmen-segmen kota (jalan 3 jalur, trotoar, kerb, lampu jalan, pohon, gedung kiri & kanan)
+         */
+        function buildCityChunks() {
+            const roadGeo = new THREE.PlaneGeometry(CONFIG.roadWidth, CONFIG.chunkLength);
+            const roadMat = new THREE.MeshStandardMaterial({
+                map: proceduralTextures.road,
+                roughness: 0.78,
+                metalness: 0.12
+            });
+
+            const sidewalkGeo = new THREE.BoxGeometry(CONFIG.sidewalkWidth, 0.28, CONFIG.chunkLength);
+            const sidewalkMat = new THREE.MeshStandardMaterial({
+                map: proceduralTextures.sidewalk,
+                roughness: 0.85,
+                metalness: 0.05
+            });
+
+            const curbGeo = new THREE.BoxGeometry(0.25, 0.32, CONFIG.chunkLength);
+            const curbMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 });
+
+            // Lantai dasar luar gedung agar tidak ada celah kosong
+            const groundBaseGeo = new THREE.PlaneGeometry(120, CONFIG.chunkLength);
+            const groundBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 1 });
+
+            for (let i = 0; i < CONFIG.numChunks; i++) {
+                const chunkGroup = new THREE.Group();
+                // Posisikan berurutan ke arah depan (-Z)
+                chunkGroup.position.z = -i * CONFIG.chunkLength;
+
+                // Dasar tanah
+                const baseGround = new THREE.Mesh(groundBaseGeo, groundBaseMat);
+                baseGround.rotation.x = -Math.PI / 2;
+                baseGround.position.y = -0.05;
+                chunkGroup.add(baseGround);
+
+                // Jalan Aspal 3 Jalur
+                const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+                roadMesh.rotation.x = -Math.PI / 2;
+                roadMesh.receiveShadow = true;
+                chunkGroup.add(roadMesh);
+
+                // Trotoar Kiri & Kanan
+                const swOffsetX = (CONFIG.roadWidth / 2) + (CONFIG.sidewalkWidth / 2);
+                
+                const leftSidewalk = new THREE.Mesh(sidewalkGeo, sidewalkMat);
+                leftSidewalk.position.set(-swOffsetX, 0.14, 0);
+                leftSidewalk.receiveShadow = true;
+                chunkGroup.add(leftSidewalk);
+
+                const rightSidewalk = new THREE.Mesh(sidewalkGeo, sidewalkMat);
+                rightSidewalk.position.set(swOffsetX, 0.14, 0);
+                rightSidewalk.receiveShadow = true;
+                chunkGroup.add(rightSidewalk);
+
+                // Pembatas Trotoar (Kerb)
+                const curbOffsetX = CONFIG.roadWidth / 2 + 0.12;
+                const leftCurb = new THREE.Mesh(curbGeo, curbMat);
+                leftCurb.position.set(-curbOffsetX, 0.16, 0);
+                leftCurb.receiveShadow = true;
+                chunkGroup.add(leftCurb);
+
+                const rightCurb = new THREE.Mesh(curbGeo, curbMat);
+                rightCurb.position.set(curbOffsetX, 0.16, 0);
+                rightCurb.receiveShadow = true;
+                chunkGroup.add(rightCurb);
+
+                // Tambahkan Lampu Jalan & Pohon Kota di Trotoar
+                addStreetProps(chunkGroup);
+
+                // Tambahkan Gedung-Gedung Bertingkat di Kiri dan Kanan
+                populateBuildingsForChunk(chunkGroup);
+
+                scene.add(chunkGroup);
+                worldChunks.push(chunkGroup);
+            }
+        }
+
+        /**
+         * Menambahkan detail pelengkap trotoar (tiang lampu jalan & pohon kota)
+         */
+        function addStreetProps(chunkGroup) {
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+            const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+            const leavesMat = new THREE.MeshStandardMaterial({ color: 0x2e6f40, roughness: 0.8 });
+
+            [-1, 1].forEach(side => {
+                const propX = side * (CONFIG.roadWidth / 2 + 0.65);
+
+                // Tiang Lampu Jalan di tengah segmen
+                const poleGroup = new THREE.Group();
+                poleGroup.position.set(propX, 0.28, 0);
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 5.2, 8), poleMat);
+                pole.position.y = 2.6;
+                pole.castShadow = true;
+                poleGroup.add(pole);
+
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08), poleMat);
+                arm.position.set(-side * 0.45, 5.15, 0);
+                poleGroup.add(arm);
+
+                const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.2), lampBulbMat);
+                lamp.position.set(-side * 0.85, 5.1, 0);
+                poleGroup.add(lamp);
+
+                chunkGroup.add(poleGroup);
+
+                // Pohon Kota Dekoratif di ujung segmen
+                const treeGroup = new THREE.Group();
+                treeGroup.position.set(propX + side * 0.4, 0.28, -CONFIG.chunkLength * 0.38);
+
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7), trunkMat);
+                trunk.position.y = 0.8;
+                trunk.castShadow = true;
+                treeGroup.add(trunk);
+
+                const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 1), leavesMat);
+                foliage.position.y = 2.1;
+                foliage.castShadow = true;
+                treeGroup.add(foliage);
+
+                chunkGroup.add(treeGroup);
+            });
+        }
+
+        /**
+         * Mengisi sisi kiri dan kanan jalan dengan gedung perkotaan bervariasi
+         */
+        function populateBuildingsForChunk(chunkGroup) {
+            const buildingStartOffset = (CONFIG.roadWidth / 2) + CONFIG.sidewalkWidth;
+
+            [-1, 1].forEach(side => {
+                let currentZ = -CONFIG.chunkLength / 2;
+                const endZ = CONFIG.chunkLength / 2;
+
+                while (currentZ < endZ - 1) {
+                    const depth = Math.min(8 + Math.random() * 6, endZ - currentZ);
+                    if (depth < 4) break;
+
+                    const width = 8 + Math.random() * 5;
+                    const height = 14 + Math.random() * 26; // Tinggi gedung bervariasi (14 - 40 unit)
+
+                    const texIndex = Math.floor(Math.random() * proceduralTextures.buildings.length);
+                    const bTex = proceduralTextures.buildings[texIndex].clone();
+                    bTex.needsUpdate = true;
+                    bTex.repeat.set(Math.max(1, Math.round(width / 6)), Math.max(2, Math.round(height / 8)));
+
+                    const buildingMat = new THREE.MeshStandardMaterial({
+                        map: bTex,
+                        roughness: 0.45,
+                        metalness: 0.25
+                    });
+
+                    const buildingGeo = new THREE.BoxGeometry(width, height, depth - 0.4);
+                    const buildingMesh = new THREE.Mesh(buildingGeo, buildingMat);
+
+                    const posX = side * (buildingStartOffset + width / 2);
+                    const posZ = currentZ + depth / 2;
+
+                    buildingMesh.position.set(posX, height / 2, posZ);
+                    buildingMesh.castShadow = true;
+                    buildingMesh.receiveShadow = true;
+                    chunkGroup.add(buildingMesh);
+
+                    // Tambahkan detail atap (penghalang tepi atap / rooftop parapet)
+                    const roofTrimGeo = new THREE.BoxGeometry(width + 0.3, 0.5, depth - 0.1);
+                    const roofTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+                    const roofTrim = new THREE.Mesh(roofTrimGeo, roofTrimMat);
+                    roofTrim.position.set(posX, height + 0.2, posZ);
+                    chunkGroup.add(roofTrim);
+
+                    currentZ += depth;
+                }
+            });
+        }
+
+        /**
+         * Membangun karakter pelari 3D (terlihat dari belakang) sebagai titik fokus pergerakan
+         */
+        function buildRunnerCharacter() {
+            playerGroup = new THREE.Group();
+            playerGroup.position.set(0, 0, 0);
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+            const jacketMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 }); // Jaket merah sporty
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });  // Celana gelap
+            const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });   // Sepatu putih
+            const backpackMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+
+            // Badan (Torso)
+            torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.85, 0.38), jacketMat);
+            torso.position.y = 1.25;
+            torso.castShadow = true;
+            playerGroup.add(torso);
+
+            // Tas punggung kecil (memberi siluet menarik dari kamera belakang)
+            const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.22), backpackMat);
+            backpack.position.set(0, 1.28, 0.26);
+            backpack.castShadow = true;
+            playerGroup.add(backpack);
+
+            // Kepala
+            head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), skinMat);
+            head.position.y = 1.96;
+            head.castShadow = true;
+            playerGroup.add(head);
+
+            // Topi / Rambut belakang
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.22, 0.5), pantsMat);
+            cap.position.set(0, 2.1, 0.02);
+            playerGroup.add(cap);
+
+            // Lengan Kiri & Kanan
+            const armGeo = new THREE.BoxGeometry(0.2, 0.68, 0.22);
+            leftArm = new THREE.Mesh(armGeo, jacketMat);
+            leftArm.position.set(-0.48, 1.25, 0);
+            leftArm.castShadow = true;
+            playerGroup.add(leftArm);
+
+            rightArm = new THREE.Mesh(armGeo, jacketMat);
+            rightArm.position.set(0.48, 1.25, 0);
+            rightArm.castShadow = true;
+            playerGroup.add(rightArm);
+
+            // Kaki Kiri & Kanan
+            const legGeo = new THREE.BoxGeometry(0.26, 0.78, 0.28);
+            
+            leftLeg = new THREE.Group();
+            leftLeg.position.set(-0.19, 0.82, 0);
+            const leftLegMesh = new THREE.Mesh(legGeo, pantsMat);
+            leftLegMesh.position.y = -0.36;
+            leftLegMesh.castShadow = true;
+            const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.42), shoeMat);
+            leftShoe.position.set(0, -0.74, -0.06);
+            leftLeg.add(leftLegMesh, leftShoe);
+            playerGroup.add(leftLeg);
+
+            rightLeg = new THREE.Group();
+            rightLeg.position.set(0.19, 0.82, 0);
+            const rightLegMesh = new THREE.Mesh(legGeo, pantsMat);
+            rightLegMesh.position.y = -0.36;
+            rightLegMesh.castShadow = true;
+            const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.42), shoeMat);
+            rightShoe.position.set(0, -0.74, -0.06);
+            rightLeg.add(rightLegMesh, rightShoe);
+            playerGroup.add(rightLeg);
+
+            // Bayangan kontak bulat di bawah kaki karakter
+            const blobShadow = new THREE.Mesh(
+                new THREE.CircleGeometry(0.55, 16),
+                new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
+            );
+            blobShadow.rotation.x = -Math.PI / 2;
+            blobShadow.position.y = 0.02;
+            playerGroup.add(blobShadow);
+
+            scene.add(playerGroup);
+        }
+
+        /**
+         * Mengubah jalur aktif karakter (-1 = Kiri, 0 = Tengah, 1 = Kanan)
+         */
+        function switchLane(delta) {
+            currentLane = Math.max(-1, Math.min(1, currentLane + delta));
+            targetPlayerX = currentLane * CONFIG.laneWidth;
+        }
+
+        function setLaneDirect(laneIndex) {
+            currentLane = Math.max(-1, Math.min(1, laneIndex));
+            targetPlayerX = currentLane * CONFIG.laneWidth;
+        }
+
+        /**
+         * Pengaturan Event Listener untuk Responsivitas & Interaksi
+         */
+        function setupEvents() {
+            const container = document.getElementById('canvas-container');
+
+            // Responsif saat ukuran jendela berubah
+            window.addEventListener('resize', () => {
+                if (!camera || !renderer) return;
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            });
+
+            // Kontrol Keyboard (Panah Kiri/Kanan atau A/D)
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') switchLane(-1);
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') switchLane(1);
+            });
+
+            // Tombol UI Bawah
+            document.getElementById('btn-left').addEventListener('click', () => switchLane(-1));
+            document.getElementById('btn-center').addEventListener('click', () => setLaneDirect(0));
+            document.getElementById('btn-right').addEventListener('click', () => switchLane(1));
+
+            // Tombol Ganti Tema (Senja / Siang)
+            document.getElementById('btn-theme').addEventListener('click', () => {
+                applyAtmosphereTheme(!isSunsetMode);
+            });
+
+            // Kontrol Kamera dengan Mouse & Sentuhan (Seret untuk menengok sudut kamera, Swipe cepat untuk pindah jalur)
+            let pointerDownTime = 0;
+            let startX = 0;
+
+            const onPointerDown = (clientX, clientY) => {
+                isDraggingCamera = true;
+                prevPointerX = clientX;
+                prevPointerY = clientY;
+                startX = clientX;
+                pointerDownTime = performance.now();
+            };
+
+            const onPointerMove = (clientX, clientY) => {
+                if (!isDraggingCamera) return;
+                const dx = clientX - prevPointerX;
+                const dy = clientY - prevPointerY;
+                prevPointerX = clientX;
+                prevPointerY = clientY;
+
+                // Batasi sudut putar kamera agar tetap nyaman dilihat
+                camYawOffset = Math.max(-0.55, Math.min(0.55, camYawOffset - dx * 0.004));
+                camPitchOffset = Math.max(-0.25, Math.min(0.35, camPitchOffset + dy * 0.003));
+            };
+
+            const onPointerUp = (clientX) => {
+                if (!isDraggingCamera) return;
+                isDraggingCamera = false;
+
+                // Deteksi swipe horizontal cepat pada layar sentuh/mouse untuk pindah jalur
+                const elapsed = performance.now() - pointerDownTime;
+                const totalDx = clientX - startX;
+                if (elapsed < 280 && Math.abs(totalDx) > 35) {
+                    if (totalDx < 0) switchLane(-1);
+                    else switchLane(1);
+                }
+            };
+
+            // Mouse Events
+            container.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', (e) => onPointerUp(e.clientX));
+
+            // Touch Events
+            container.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 0) {
+                    onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchend', (e) => {
+                if (e.changedTouches.length > 0) {
+                    onPointerUp(e.changedTouches[0].clientX);
+                }
+            });
+        }
+
+        /**
+         * Loop Animasi Utama (60 FPS)
+         */
+        let lastTime = performance.now();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            // 1. Gerakkan Segmen Lingkungan Kota ke arah kamera (+Z) untuk efek lari tanpa batas
+            const moveDist = CONFIG.runSpeed * dt;
+            const totalSpan = CONFIG.chunkLength * CONFIG.numChunks;
+
+            for (let i = 0; i < worldChunks.length; i++) {
+                const chunk = worldChunks[i];
+                chunk.position.z += moveDist;
+
+                // Jika segmen sudah melewati belakang kamera, pindahkan kembali ke ujung paling depan
+                if (chunk.position.z > CONFIG.chunkLength) {
+                    chunk.position.z -= totalSpan;
+                }
+            }
+
+            // 2. Animasi Karakter Berlari & Perpindahan 3 Jalur Halus
+            runCycleTime += dt * 13.5;
+            const swing = Math.sin(runCycleTime);
+            const bounce = Math.abs(Math.cos(runCycleTime));
+
+            // Interpolasi posisi X antar jalur
+            const prevX = playerGroup.position.x;
+            playerGroup.position.x += (targetPlayerX - playerGroup.position.x) * Math.min(1, dt * 12);
+            const lateralVelocity = (playerGroup.position.x - prevX) / (dt || 0.016);
+
+            // Efek tubuh memantul dan sedikit miring saat berpindah jalur
+            playerGroup.position.y = bounce * 0.14;
+            playerGroup.rotation.z = -lateralVelocity * 0.025;
+
+            // Ayunan kaki dan lengan berlawanan
+            leftLeg.rotation.x = swing * 0.75;
+            rightLeg.rotation.x = -swing * 0.75;
+            leftArm.rotation.x = -swing * 0.65;
+            rightArm.rotation.x = swing * 0.65;
+
+            // 3. Kamera Orang Ketiga Mengikuti Karakter dengan Halus
+            if (!isDraggingCamera) {
+                // Perlahan kembalikan sudut kamera ke posisi default di belakang karakter
+                camYawOffset *= Math.pow(0.08, dt);
+                camPitchOffset *= Math.pow(0.08, dt);
+            }
+
+            const followX = playerGroup.position.x * 0.65 + Math.sin(camYawOffset) * 6.5;
+            const followY = CONFIG.cameraBasePos.y + camPitchOffset * 4.5 + bounce * 0.04;
+            const followZ = CONFIG.cameraBasePos.z - (1 - Math.cos(camYawOffset)) * 2.5;
+
+            camera.position.x += (followX - camera.position.x) * Math.min(1, dt * 8);
+            camera.position.y += (followY - camera.position.y) * Math.min(1, dt * 8);
+            camera.position.z += (followZ - camera.position.z) * Math.min(1, dt * 8);
+
+            camera.lookAt(
+                playerGroup.position.x * 0.45,
+                CONFIG.cameraLookAt.y,
+                CONFIG.cameraLookAt.z
+            );
+
+            // 4. Render Scene
+            renderer.render(scene, camera);
+        }
+
+        // Mulai aplikasi setelah halaman selesai dimuat
+        window.onload = function () {
+            init();
+            lastTime = performance.now();
+            animate(lastTime);
+        };
+    </script>
+</body>
+</html>
