@@ -41,7 +41,6 @@
     overflow: hidden;
     box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
 }
-        }
         #canvas-container {
             position: absolute;
             inset: 0;
@@ -93,6 +92,17 @@
             transform: translateY(4px);
             box-shadow: 0 1px 0 #000;
         }
+        /* Tombol lebih besar di desktop */
+@media (min-width: 700px) {
+    #btn-dash {
+        width: 5.5rem;
+        height: 5.5rem;
+    }
+
+    #hud-layer button {
+        transform: scale(1.35);
+        transform-origin: center;
+    }
     </style>
 </head>
 <body>
