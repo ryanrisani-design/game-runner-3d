@@ -1,0 +1,11 @@
+{
+  "name": "Game Runner 3D",
+  "short_name": "Runner 3D",
+  "description": "Game endless runner 3D lingkungan kota.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d16",
+  "theme_color": "#090d16"
+}
