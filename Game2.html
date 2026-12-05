@@ -1265,6 +1265,7 @@ class PlayerController {
 // ----------------------------------------------------------------------------
 // 6. CAMERA CONTROLLER (Third-Person Dynamic 9:16 Framing)
 // ----------------------------------------------------------------------------
+
 class CameraController {
     constructor(camera) {
         this.camera = camera;
@@ -1279,34 +1280,31 @@ class CameraController {
 
     update(dt, player, monster, isMenu) {
         if (isMenu) {
-            // Kamera berputar santai memamerkan karakter di Menu Utama
             const t = Date.now() * 0.0015;
             this.camera.position.set(Math.sin(t) * 3.8, 2.6, player.z - 4.8);
             this.camera.lookAt(player.x, 1.5, player.z);
             return;
         }
 
-        // Kamera drone: tinggi, jauh, dan melihat ke depan
-const targetX = player.x * 0.65;
-const targetY = 8.0 + player.y * 0.35 + (player.isGiant ? 2.2 : 0);
-const targetZ = player.z - 20.0;
+        // Kamera gameplay: tinggi, jauh, dan melihat ke depan
+        const targetX = player.x * 0.65;
+        const targetY = 8.0 + player.y * 0.35 + (player.isGiant ? 2.2 : 0);
+        const targetZ = player.z - 20.0;
 
-this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 8);
-this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 6);
-this.camera.position.z = targetZ;
+        this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 8);
+        this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 6);
+        this.camera.position.z = targetZ;
 
-if (this.shakeTime > 0) {
-    this.shakeTime -= dt;
-    this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
-    this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
-}
+        if (this.shakeTime > 0) {
+            this.shakeTime -= dt;
+            this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
+            this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
+        }
 
-this.camera.lookAt(player.x * 0.5, 2.0 + player.y * 0.25, player.z + 10.0);
-}
-
-this.camera.lookAt(player.x * 0.5, 2.0 + player.y * 0.25, player.z + 5.0);
+        this.camera.lookAt(player.x * 0.5, 2.0 + player.y * 0.25, player.z + 10.0);
     }
 }
+
 
 // ----------------------------------------------------------------------------
 // 7. MAIN GAME ENGINE (Inti Dunia 3D, Rintangan, Partikel, & Game Loop)
