@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>DUNIA ERROR 3D: Kulkas Berkaki</title>
-    <!-- Tailwind CSS untuk UI yang responsif dan modern -->
+    <!-- Tailwind CSS untuk UI responsif -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Three.js r128 untuk rendering 3D -->
+    <!-- Three.js r128 untuk rendering 3D Stylized Cartoon -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- Google Fonts: Fredoka untuk gaya kartun komedi -->
+    <!-- Google Fonts: Fredoka -->
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
         * {
@@ -17,39 +17,35 @@
             -webkit-user-select: none;
             touch-action: none;
         }
-        
         body, html {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
-            background-color: #111827;
+            background-color: #0f172a;
             font-family: 'Fredoka', sans-serif;
             overflow: hidden;
             display: flex;
             justify-content: center;
             align-items: center;
         }
-        
-        /* Bingkai game selalu 9:16 di HP dan desktop */
+        /* Frame Utama 9:16 Portrait untuk Android & YouTube Shorts */
         #game-shell {
-    position: relative;
-    width: 100vw;
-    height: 100vh;
-    max-width: calc(100vh * (9 / 16));
-    aspect-ratio: 9 / 16;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
-    overflow: hidden;
-    background: #1a2436;
-}
-
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 56.25vh;
+            max-height: 100vh;
+            background: linear-gradient(180deg, #60a5fa 0%, #f9a8d4 100%);
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
+        }
         @media (max-aspect-ratio: 9/16) {
             #game-shell {
                 max-width: 100vw;
                 height: 100vh;
             }
         }
-
         #canvas-container {
             position: absolute;
             inset: 0;
@@ -57,67 +53,53 @@
             height: 100%;
             z-index: 1;
         }
-
         canvas {
             display: block;
             width: 100% !important;
             height: 100% !important;
         }
-
         ::-webkit-scrollbar {
             width: 4px;
         }
-
         ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.35);
             border-radius: 4px;
         }
-
         @keyframes popBounce {
-            0% { transform: scale(0.5) rotate(-5deg); opacity: 0; }
-            70% { transform: scale(1.1) rotate(3deg); opacity: 1; }
+            0% { transform: scale(0.5) rotate(-4deg); opacity: 0; }
+            70% { transform: scale(1.08) rotate(2deg); opacity: 1; }
             100% { transform: scale(1) rotate(0deg); opacity: 1; }
         }
-
         .animate-pop {
-            animation: popBounce 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            animation: popBounce 0.38s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
         }
-
         @keyframes pulseFast {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.06); }
+            50% { transform: scale(1.05); }
         }
-
         .animate-pulse-fast {
             animation: pulseFast 1.2s infinite ease-in-out;
         }
-
         .text-outline {
             text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 4px 0 #000;
         }
-
         .text-outline-sm {
             text-shadow: 1.5px 1.5px 0 #000, -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000;
         }
-    
         .btn-cartoon {
             border: 3px solid #000;
             box-shadow: 0 5px 0 #000;
             transition: transform 0.1s, box-shadow 0.1s;
         }
-    
         .btn-cartoon:active {
             transform: translateY(4px);
             box-shadow: 0 1px 0 #000;
-            }
-        
-        /* Perbesar seluruh HUD khusus desktop */
-@media (min-width: 700px) {
-    #hud-layer {
-        zoom: 1.3;
-    }
-}
-    
+        }
+        /* Efek Kilatan Putih Cutscene */
+        #screen-flash {
+            pointer-events: none;
+            transition: opacity 0.25s ease-out;
+        }
     </style>
 </head>
 <body>
@@ -126,26 +108,41 @@
     <!-- Container Canvas 3D -->
     <div id="canvas-container"></div>
 
+    <!-- Flash Layar untuk Benturan & Cutscene -->
+    <div id="screen-flash" class="absolute inset-0 bg-white opacity-0 z-20"></div>
+
+    <!-- LETTERBOX SINEMATIK (Muncul saat Cutscene & Replay) -->
+    <div id="cinematic-bars" class="hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between">
+        <div class="w-full h-12 bg-black flex items-center justify-between px-4">
+            <span id="cinematic-label" class="text-xs font-bold text-amber-400 tracking-widest uppercase">🎬 REPLAY MOMEN PENTING</span>
+            <span id="cinematic-tag" class="text-[10px] bg-red-600 text-white px-2 py-0.5 rounded font-bold">REC ●</span>
+        </div>
+        <div class="w-full h-14 bg-black flex items-center justify-center px-4">
+            <p id="cinematic-caption" class="text-sm font-bold text-white text-center tracking-wide"></p>
+        </div>
+    </div>
+
     <!-- HUD / UI IN-GAME -->
     <div id="hud-layer" class="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 hidden">
-        <!-- Top Bar: Timer, Jarak Kulkas, Tombol Pause & Creator -->
+        <!-- Top Bar -->
         <div class="flex flex-col gap-2 w-full">
             <div class="flex justify-between items-center w-full">
-                <!-- Timer Bertahan Hidup -->
-                <div class="bg-yellow-400 border-2 border-black rounded-2xl px-3 py-1 shadow-[0_3px_0_#000] flex items-center gap-1.5">
-                    <span class="text-lg">⏱️</span>
-                    <span id="hud-timer" class="text-xl font-bold text-black">35.0s</span>
+                <!-- Timer -->
+                <div class="bg-amber-300 border-2 border-black rounded-2xl px-3 py-1 shadow-[0_3px_0_#000] flex items-center gap-1.5">
+                    <span class="text-base">⏱️</span>
+                    <span id="hud-timer" class="text-lg font-bold text-black">35.0s</span>
                 </div>
 
-                <!-- Level Kekacauan -->
-                <div class="bg-purple-600 border-2 border-black rounded-2xl px-3 py-1 shadow-[0_3px_0_#000] flex items-center gap-1">
-                    <span class="text-sm">🌀</span>
-                    <span id="hud-chaos" class="text-xs font-bold text-white uppercase tracking-wider">CHAOS LV.1</span>
+                <!-- Skor & Chaos -->
+                <div class="bg-indigo-600 border-2 border-black rounded-2xl px-3 py-1 shadow-[0_3px_0_#000] flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-yellow-300" id="hud-score">0m</span>
+                    <span class="text-white/40">|</span>
+                    <span id="hud-chaos" class="text-xs font-bold text-white uppercase">LV.1</span>
                 </div>
 
                 <!-- Tombol Kontrol Cepat -->
                 <div class="flex gap-1.5 pointer-events-auto">
-                    <button id="btn-creator-toggle" class="bg-pink-500 text-white border-2 border-black rounded-xl p-2 shadow-[0_3px_0_#000] active:translate-y-1 text-xs font-bold" title="Creator Mode">
+                    <button id="btn-creator-toggle" class="bg-pink-500 text-white border-2 border-black rounded-xl p-2 shadow-[0_3px_0_#000] active:translate-y-1 text-xs font-bold" title="Creator Studio">
                         🎥
                     </button>
                     <button id="btn-sound-toggle" class="bg-sky-400 text-black border-2 border-black rounded-xl p-2 shadow-[0_3px_0_#000] active:translate-y-1 text-xs font-bold" title="Suara">
@@ -157,154 +154,177 @@
                 </div>
             </div>
 
-            <!-- Bar Bahaya Kulkas Kaki -->
-            <div class="w-full bg-black/60 border-2 border-black rounded-full h-5 p-0.5 relative overflow-hidden">
-                <div id="danger-bar" class="h-full bg-gradient-to-r from-green-400 via-yellow-400 to-red-600 rounded-full transition-all duration-150" style="width: 40%;"></div>
-                <div class="absolute inset-0 flex items-center justify-between px-2 text-[10px] font-bold text-white text-outline-sm">
-                    <span>🧊 KULKAS</span>
+            <!-- Bar Jarak Monster -->
+            <div class="w-full bg-black/65 border-2 border-black rounded-full h-5 p-0.5 relative overflow-hidden">
+                <div id="danger-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-600 rounded-full transition-all duration-150" style="width: 35%;"></div>
+                <div class="absolute inset-0 flex items-center justify-between px-2.5 text-[10px] font-bold text-white text-outline-sm">
+                    <span id="hud-monster-label">🧊 KULKAS</span>
                     <span id="danger-text">MENGEJAR!</span>
                     <span>🏃 KAMU</span>
                 </div>
             </div>
 
-            <!-- Banner Pengumuman Kejadian Absurd -->
-            <div id="event-banner" class="hidden mx-auto mt-1 bg-red-500 border-3 border-black rounded-2xl px-4 py-2 shadow-[0_4px_0_#000] text-center max-w-[90%]">
-                <div class="text-[10px] font-bold text-yellow-200 uppercase tracking-widest">⚠️ ERROR TERDETEKSI ⚠️</div>
-                <div id="event-title" class="text-base sm:text-lg font-bold text-white text-outline-sm leading-tight">JALAN JADI MI RAKSASA!</div>
+            <!-- Banner Kejadian Absurd -->
+            <div id="event-banner" class="hidden mx-auto mt-1 bg-rose-600 border-3 border-black rounded-2xl px-4 py-1.5 shadow-[0_4px_0_#000] text-center max-w-[92%]">
+                <div class="text-[9px] font-bold text-amber-200 uppercase tracking-widest">⚠️ DUNIA ERROR TERDETEKSI ⚠️</div>
+                <div id="event-title" class="text-sm sm:text-base font-bold text-white text-outline-sm leading-tight">JALAN JADI MI RAKSASA!</div>
             </div>
         </div>
 
-        <!-- Bottom Controls: Tombol Dash & Petunjuk Gestur -->
+        <!-- Bottom Controls: Slide/Duck, Gestur & Dash -->
         <div class="flex justify-between items-end w-full pb-2">
-            <!-- Indikator Auto-Play jika aktif -->
-            <div id="autoplay-badge" class="hidden bg-emerald-400 border-2 border-black rounded-xl px-3 py-1.5 text-xs font-bold text-black shadow-[0_3px_0_#000]">
-                🤖 AUTO-BOT AKTIF
-            </div>
-            <div id="gesture-hint" class="bg-black/40 backdrop-blur-sm text-white text-[11px] px-3 py-1.5 rounded-xl border border-white/20">
-                👈 Geser Kiri/Kanan • 👆 Geser Atas Lompat
+            <!-- Tombol SLIDE untuk HP -->
+            <button id="btn-slide" class="pointer-events-auto btn-cartoon bg-gradient-to-b from-cyan-300 to-blue-500 text-white font-bold rounded-full w-16 h-16 flex flex-col items-center justify-center shadow-lg">
+                <span class="text-xl leading-none">🛝</span>
+                <span class="text-[10px] font-extrabold mt-0.5 text-outline-sm">SLIDE</span>
+            </button>
+
+            <div class="flex flex-col items-center gap-1">
+                <div id="autoplay-badge" class="hidden bg-emerald-400 border-2 border-black rounded-xl px-3 py-1 text-[11px] font-bold text-black shadow-[0_3px_0_#000]">
+                    🤖 AUTO-BOT AKTIF
+                </div>
+                <div id="gesture-hint" class="bg-black/45 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-xl border border-white/20 text-center">
+                    👈👉 Jalur • 👆 Lompat • 👇 Slide
+                </div>
             </div>
 
-            <!-- Tombol DASH besar untuk Android -->
-            <button id="btn-dash" class="pointer-events-auto btn-cartoon bg-gradient-to-b from-amber-300 to-orange-500 text-black font-bold rounded-full w-20 h-20 flex flex-col items-center justify-center shadow-lg">
-                <span class="text-2xl leading-none">⚡</span>
-                <span class="text-xs font-extrabold mt-0.5">DASH</span>
-                <div class="w-12 h-1.5 bg-black/30 rounded-full mt-1 overflow-hidden">
+            <!-- Tombol DASH / SKILL -->
+            <button id="btn-dash" class="pointer-events-auto btn-cartoon bg-gradient-to-b from-amber-300 to-orange-500 text-black font-bold rounded-full w-16 h-16 flex flex-col items-center justify-center shadow-lg">
+                <span class="text-xl leading-none">⚡</span>
+                <span class="text-[10px] font-extrabold mt-0.5">DASH</span>
+                <div class="w-10 h-1.5 bg-black/30 rounded-full mt-0.5 overflow-hidden">
                     <div id="dash-cooldown-bar" class="h-full bg-white w-full"></div>
                 </div>
             </button>
         </div>
     </div>
 
-    <!-- TOMBOL UNHIDE UI (Hanya muncul saat UI disembunyikan di Creator Mode) -->
-    <button id="btn-show-ui" class="hidden absolute top-3 right-3 z-50 bg-black/40 hover:bg-black/70 text-white/80 text-xs px-2.5 py-1.5 rounded-full border border-white/30 backdrop-blur-sm">
+    <!-- TOMBOL UNHIDE UI (Creator Mode) -->
+    <button id="btn-show-ui" class="hidden absolute top-3 right-3 z-50 bg-black/50 hover:bg-black/80 text-white text-xs px-3 py-1.5 rounded-full border border-white/30 backdrop-blur-sm">
         👁️ Tampilkan UI
     </button>
 
-    <!-- CONTENT CREATOR PANEL (Drawer Melayang) -->
-    <div id="creator-panel" class="hidden absolute inset-x-3 top-16 z-40 bg-slate-900/95 border-3 border-pink-500 rounded-3xl p-4 text-white shadow-2xl backdrop-blur-md max-h-[78vh] overflow-y-auto">
+    <!-- CONTENT CREATOR STUDIO PANEL -->
+    <div id="creator-panel" class="hidden absolute inset-x-3 top-14 z-40 bg-slate-900/95 border-3 border-pink-500 rounded-3xl p-4 text-white shadow-2xl backdrop-blur-md max-h-[82vh] overflow-y-auto">
         <div class="flex justify-between items-center border-b border-white/15 pb-2 mb-3">
             <div class="flex items-center gap-2">
                 <span class="text-xl">🎬</span>
-                <h3 class="font-bold text-base text-pink-400">CONTENT CREATOR STUDIO</h3>
+                <h3 class="font-bold text-sm text-pink-400">CONTENT CREATOR STUDIO</h3>
             </div>
-            <button id="btn-close-creator" class="bg-red-500 text-white rounded-lg px-2.5 py-1 text-xs font-bold border border-black">TUTUP</button>
+            <button id="btn-close-creator" class="bg-rose-500 text-white rounded-lg px-2.5 py-1 text-xs font-bold border border-black">TUTUP</button>
         </div>
 
-        <!-- Quick Actions untuk Rekaman Shorts -->
+        <!-- Quick Actions -->
         <div class="grid grid-cols-2 gap-2 mb-3">
-            <button id="cc-quick-restart" class="btn-cartoon bg-emerald-400 text-black font-bold py-2 px-3 rounded-xl text-xs">
+            <button id="cc-quick-restart" class="btn-cartoon bg-emerald-400 text-black font-bold py-2 px-2 rounded-xl text-xs">
                 🔄 Restart Cepat
             </button>
-            <button id="cc-hide-ui" class="btn-cartoon bg-sky-400 text-black font-bold py-2 px-3 rounded-xl text-xs">
+            <button id="cc-hide-ui" class="btn-cartoon bg-sky-400 text-black font-bold py-2 px-2 rounded-xl text-xs">
                 🙈 Sembunyikan UI
             </button>
-            <button id="cc-toggle-bot" class="btn-cartoon bg-amber-300 text-black font-bold py-2 px-3 rounded-xl text-xs">
-                🤖 Mode Auto-Bot: OFF
+            <button id="cc-toggle-bot" class="btn-cartoon bg-amber-300 text-black font-bold py-2 px-2 rounded-xl text-xs">
+                🤖 Auto-Bot: OFF
             </button>
-            <button id="cc-chaos-boost" class="btn-cartoon bg-purple-500 text-white font-bold py-2 px-3 rounded-xl text-xs">
+            <button id="cc-trigger-replay" class="btn-cartoon bg-indigo-400 text-black font-bold py-2 px-2 rounded-xl text-xs">
+                ⏪ Auto Replay Momen
+            </button>
+            <button id="cc-trigger-ending" class="btn-cartoon bg-rose-500 text-white font-bold py-2 px-2 rounded-xl text-xs">
+                🎥 Picu Cutscene Ending
+            </button>
+            <button id="cc-chaos-boost" class="btn-cartoon bg-purple-500 text-white font-bold py-2 px-2 rounded-xl text-xs">
                 🔥 Naikkan Chaos!
             </button>
         </div>
 
-        <!-- Pengaturan Monster & Durasi -->
-        <div class="space-y-2.5 bg-white/5 p-3 rounded-2xl mb-3 text-xs">
+        <!-- Pengaturan Monster, Arena, Durasi & Kesulitan -->
+        <div class="space-y-2 bg-white/5 p-3 rounded-2xl mb-3 text-xs">
             <div class="flex justify-between items-center">
-                <span class="text-gray-300 font-semibold">Varian Kulkas:</span>
-                <select id="cc-monster-skin" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
-                    <option value="classic">Kulkas Merah Klasik</option>
-                    <option value="gold">Kulkas Sultan Emas</option>
-                    <option value="toxic">Kulkas Nuklir Hijau</option>
-                    <option value="cyber">Kulkas Glitch Ungu</option>
+                <span class="text-gray-300 font-semibold">Pilih Monster:</span>
+                <select id="cc-monster-type" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
+                    <option value="fridge">🧊 Kulkas Berkaki</option>
+                    <option value="burger">🍔 Burger Raksasa</option>
+                    <option value="vacuum">🛸 Penyedot Debu Turbo</option>
+                </select>
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="text-gray-300 font-semibold">Pilih Arena:</span>
+                <select id="cc-arena-theme" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
+                    <option value="suburb">🏘️ Kota Kartun Cerah</option>
+                    <option value="sunset">🌇 Senja Pelangi</option>
+                    <option value="candy">🍭 Dunia Permen</option>
+                </select>
+            </div>
+            <div class="flex justify-between items-center">
+                <span class="text-gray-300 font-semibold">Kesulitan / Agresi:</span>
+                <select id="cc-difficulty" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
+                    <option value="0.8">Santai (Rekam Santuy)</option>
+                    <option value="1.0" selected>Normal (Standar)</option>
+                    <option value="1.35">Ganas (Super Ngebut)</option>
                 </select>
             </div>
             <div class="flex justify-between items-center">
                 <span class="text-gray-300 font-semibold">Durasi Sesi:</span>
                 <select id="cc-duration" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
-                    <option value="25">25 Detik (Shorts Cepat)</option>
+                    <option value="25">25 Detik (Shorts)</option>
                     <option value="35" selected>35 Detik (Standar)</option>
                     <option value="45">45 Detik (Epik)</option>
-                    <option value="999">Tanpa Batas (Sandbox)</option>
+                    <option value="999">Tanpa Batas</option>
                 </select>
             </div>
         </div>
 
         <!-- Pemicu Kejadian Absurd Manual -->
-        <div class="text-xs font-bold text-yellow-300 mb-2">⚡ PICU KEJADIAN ABSURD MANUAL:</div>
-        <div id="cc-event-buttons" class="grid grid-cols-2 gap-1.5 text-[11px]">
-            <!-- Diisi dinamis oleh JS -->
-        </div>
+        <div class="text-xs font-bold text-amber-300 mb-2">⚡ PICU KEJADIAN ABSURD MANUAL:</div>
+        <div id="cc-event-buttons" class="grid grid-cols-2 gap-1.5 text-[11px]"></div>
     </div>
 
-    <!-- MENU UTAMA & PEMILIHAN KARAKTER -->
-    <div id="main-menu" class="absolute inset-0 z-30 flex flex-col justify-between p-5 bg-gradient-to-b from-black/30 via-transparent to-black/75">
+    <!-- MENU UTAMA & PEMILIHAN KARAKTER (10 KARAKTER) -->
+    <div id="main-menu" class="absolute inset-0 z-30 flex flex-col justify-between p-4 bg-gradient-to-b from-black/25 via-transparent to-black/80">
         <!-- Header Judul -->
-        <div class="text-center mt-2 animate-pop">
-            <div class="inline-block bg-red-600 text-white text-xs font-extrabold px-3 py-1 rounded-full border-2 border-black shadow-[0_3px_0_#000] mb-1">
-                EPISODE 1 • VIRAL EDITION
+        <div class="text-center mt-1 animate-pop">
+            <div class="inline-block bg-rose-600 text-white text-[10px] font-extrabold px-3 py-0.5 rounded-full border-2 border-black shadow-[0_3px_0_#000] mb-1">
+                EPISODE 1 • STYLIZED 3D EDITION
             </div>
-            <h1 class="text-4xl sm:text-5xl font-extrabold text-yellow-300 text-outline tracking-tight leading-none">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-amber-300 text-outline tracking-tight leading-none">
                 DUNIA ERROR 3D
             </h1>
-            <h2 class="text-lg sm:text-xl font-bold text-white text-outline-sm mt-1">
+            <h2 id="menu-subtitle" class="text-base sm:text-lg font-bold text-white text-outline-sm mt-0.5">
                 🧊 KULKAS BERKAKI MENGEJAR! 🦵
             </h2>
         </div>
 
-        <!-- Preview Karakter Tengah (Interaktif) -->
+        <!-- Info Karakter & Monster Aktif -->
         <div class="flex flex-col items-center my-auto">
-            <div class="bg-black/50 backdrop-blur-md border-2 border-white/30 rounded-2xl px-4 py-1.5 text-center mb-2">
-                <div class="text-[10px] text-sky-300 font-bold uppercase">Karakter Terpilih</div>
-                <div id="selected-char-name" class="text-lg font-extrabold text-white">Manusia Kotak Kepala Besar</div>
+            <div class="bg-black/60 backdrop-blur-md border-2 border-white/30 rounded-2xl px-4 py-1.5 text-center mb-2 max-w-[90%]">
+                <div class="text-[10px] text-sky-300 font-bold uppercase" id="selected-char-skill">Skill: Dash Super Cepat</div>
+                <div id="selected-char-name" class="text-base font-extrabold text-white">Manusia Kotak Kepala Besar</div>
             </div>
-            <!-- Tombol Navigasi Karakter Kiri/Kanan -->
-            <div class="flex items-center justify-between w-full px-2">
-                <button id="btn-prev-char" class="btn-cartoon bg-white text-black w-12 h-12 rounded-2xl font-extrabold text-xl flex items-center justify-center">
+            <div class="flex items-center justify-between w-full px-1">
+                <button id="btn-prev-char" class="btn-cartoon bg-white text-black w-11 h-11 rounded-2xl font-extrabold text-lg flex items-center justify-center">
                     ◀
                 </button>
-                <div class="text-xs text-white/90 bg-black/40 px-3 py-1 rounded-full">
-                    Pilih 1 dari 8 Karakter
-                </div>
-                <button id="btn-next-char" class="btn-cartoon bg-white text-black w-12 h-12 rounded-2xl font-extrabold text-xl flex items-center justify-center">
+                <button id="btn-cycle-monster" class="btn-cartoon bg-rose-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold">
+                    👾 Monster: Kulkas
+                </button>
+                <button id="btn-next-char" class="btn-cartoon bg-white text-black w-11 h-11 rounded-2xl font-extrabold text-lg flex items-center justify-center">
                     ▶
                 </button>
             </div>
         </div>
 
-        <!-- Grid Mini 8 Karakter + Tombol Main -->
-        <div class="flex flex-col gap-3">
-            <!-- Grid 8 Ikon Karakter -->
-            <div id="char-grid" class="grid grid-cols-4 gap-2 bg-black/50 p-2.5 rounded-2xl border-2 border-white/20 backdrop-blur-sm">
-                <!-- Diisi otomatis via JS -->
+        <!-- Grid 10 Karakter + Tombol Main -->
+        <div class="flex flex-col gap-2.5">
+            <div id="char-grid" class="grid grid-cols-5 gap-1.5 bg-black/55 p-2 rounded-2xl border-2 border-white/20 backdrop-blur-sm">
+                <!-- 10 Karakter diisi via JS -->
             </div>
 
-            <!-- Tombol Mulai & Creator Studio -->
             <div class="flex gap-2">
-                <button id="btn-start-game" class="flex-1 btn-cartoon animate-pulse-fast bg-gradient-to-b from-lime-400 to-green-600 text-white text-2xl font-extrabold py-3.5 rounded-2xl text-outline-sm">
+                <button id="btn-start-game" class="flex-1 btn-cartoon animate-pulse-fast bg-gradient-to-b from-lime-400 to-green-600 text-white text-xl font-extrabold py-3 rounded-2xl text-outline-sm">
                     ▶ MAIN SEKARANG!
                 </button>
-                <button id="btn-menu-creator" class="btn-cartoon bg-pink-500 text-white px-4 rounded-2xl flex flex-col items-center justify-center">
-                    <span class="text-xl">🎬</span>
-                    <span class="text-[10px] font-bold">SHORTS</span>
+                <button id="btn-menu-creator" class="btn-cartoon bg-pink-500 text-white px-3.5 rounded-2xl flex flex-col items-center justify-center">
+                    <span class="text-lg">🎬</span>
+                    <span class="text-[9px] font-bold">SHORTS</span>
                 </button>
             </div>
         </div>
@@ -313,7 +333,7 @@
     <!-- LAYAR PAUSE -->
     <div id="pause-screen" class="hidden absolute inset-0 z-30 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-6">
         <div class="bg-slate-800 border-4 border-black rounded-3xl p-6 w-full max-w-xs text-center shadow-[0_8px_0_#000]">
-            <h2 class="text-3xl font-extrabold text-yellow-400 text-outline-sm mb-4">GAME DIJEDA</h2>
+            <h2 class="text-3xl font-extrabold text-amber-400 text-outline-sm mb-4">GAME DIJEDA</h2>
             <div class="flex flex-col gap-3">
                 <button id="btn-resume" class="btn-cartoon bg-green-500 text-white font-bold py-3 rounded-xl text-lg">
                     ▶ LANJUTKAN
@@ -328,42 +348,47 @@
         </div>
     </div>
 
-    <!-- LAYAR GAME OVER / MENANG (ENDING KOMEDI) -->
-    <div id="gameover-screen" class="hidden absolute inset-0 z-30 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-5">
+    <!-- LAYAR GAME OVER / MENANG (Muncul SETELAH Cutscene Selesai) -->
+    <div id="gameover-screen" class="hidden absolute inset-0 z-30 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-5">
         <div class="bg-white border-4 border-black rounded-3xl p-5 w-full max-w-sm text-center shadow-[0_10px_0_#000] animate-pop">
-            <div id="end-badge" class="inline-block bg-red-500 text-white text-xs font-extrabold px-3 py-1 rounded-full border-2 border-black mb-2">
-                TERTANGKAP KULKAS!
+            <div id="end-badge" class="inline-block bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full border-2 border-black mb-2">
+                KULKAS MENANG
             </div>
-            <h2 id="end-title" class="text-3xl font-extrabold text-slate-900 leading-tight mb-1">
-                KAMU JADI ES BATU! 🧊
+            <h2 id="end-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight mb-1">
+                KULKAS MENANG! 🧊
             </h2>
-            <p id="end-subtitle" class="text-sm text-slate-600 font-medium mb-4">
-                Kulkas berkaki memasukkanmu ke rak sayur bersama wortel!
+            <p id="end-subtitle" class="text-xs sm:text-sm text-slate-600 font-medium mb-3">
+                Kamu dimasukkan ke rak es batu dan pintu ditutup rapat!
             </p>
 
-            <!-- Statistik Lucu -->
-            <div class="grid grid-cols-3 gap-2 bg-slate-100 p-3 rounded-2xl border-2 border-slate-300 mb-4">
+            <!-- Statistik -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-100 p-2.5 rounded-2xl border-2 border-slate-300 mb-3">
                 <div>
                     <div class="text-[10px] text-slate-500 font-bold">BERTAHAN</div>
-                    <div id="stat-time" class="text-base font-extrabold text-slate-900">18.4s</div>
+                    <div id="stat-time" class="text-sm font-extrabold text-slate-900">18.4s</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-500 font-bold">JARAK</div>
+                    <div id="stat-dist" class="text-sm font-extrabold text-indigo-600">340m</div>
                 </div>
                 <div>
                     <div class="text-[10px] text-slate-500 font-bold">ERROR</div>
-                    <div id="stat-events" class="text-base font-extrabold text-purple-600">5x</div>
-                </div>
-                <div>
-                    <div class="text-[10px] text-slate-500 font-bold">CHAOS</div>
-                    <div id="stat-chaos" class="text-base font-extrabold text-rose-600">LV.4</div>
+                    <div id="stat-events" class="text-sm font-extrabold text-rose-600">5x</div>
                 </div>
             </div>
 
-            <div class="flex flex-col gap-2.5">
-                <button id="btn-play-again" class="btn-cartoon bg-gradient-to-b from-lime-400 to-green-600 text-white font-extrabold py-3.5 rounded-2xl text-xl text-outline-sm">
-                    🔄 MAIN LAGI (INSTAN)
+            <div class="flex flex-col gap-2">
+                <button id="btn-play-again" class="btn-cartoon bg-gradient-to-b from-lime-400 to-green-600 text-white font-extrabold py-3 rounded-2xl text-lg text-outline-sm">
+                    🔄 BERMAIN LAGI
                 </button>
-                <button id="btn-back-menu" class="btn-cartoon bg-sky-400 text-black font-bold py-2.5 rounded-2xl text-sm">
-                    🎭 GANTI KARAKTER
-                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-watch-replay" class="btn-cartoon bg-amber-300 text-black font-bold py-2.5 rounded-xl text-xs">
+                        ⏪ TONTON REPLAY
+                    </button>
+                    <button id="btn-back-menu" class="btn-cartoon bg-sky-400 text-black font-bold py-2.5 rounded-xl text-xs">
+                        🎭 GANTI PLAYER
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -372,13 +397,115 @@
 <script>
 /**
  * ============================================================================
- * DUNIA ERROR 3D: EPISODE 1 - KULKAS BERKAKI MENGEJAR MANUSIA
- * Arsitektur Modular Siap Integrasi ke ABSURD GAME HUB
+ * DUNIA ERROR 3D: EPISODE 1 - KULKAS BERKAKI MENGEJAR MANUSIA (V2 UPGRADE)
+ * - Stylized Realistic Cartoon 3D (Organic Deformed Meshes & PBR Materials)
+ * - Front-Facing Chase Camera (Pemain berlari menuju kamera, Monster di belakang)
+ * - 10 Karakter Original + 3 Monster Berbeda + 11 Rintangan Berbahaya
+ * - Cinematic Multi-Shot Comedy Cutscene + Functional Auto Replay System
+ * - Modular ABSURD GAME HUB API (MonsterSurvivalGame)
  * ============================================================================
  */
 
 // ----------------------------------------------------------------------------
-// 1. AUDIO MANAGER (Web Audio API Synthesizer - Tanpa File Eksternal)
+// 0. GEOMETRY & MATERIAL BUILDER (Stylized Realistic Cartoon 3D Helpers)
+// ----------------------------------------------------------------------------
+class StylizedGeo {
+    /**
+     * Membuat bentuk organik membulat dengan deformasi verteks (bukan kotak/bola polos)
+     */
+    static createRoundedBox(w, h, d, radius = 0.2, segs = 4) {
+        const geo = new THREE.BoxGeometry(w, h, d, segs, segs, segs);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+        const hw = w * 0.5 - radius;
+        const hh = h * 0.5 - radius;
+        const hd = d * 0.5 - radius;
+
+        for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i);
+            const cx = Math.max(-hw, Math.min(hw, v.x));
+            const cy = Math.max(-hh, Math.min(hh, v.y));
+            const cz = Math.max(-hd, Math.min(hd, v.z));
+            const dx = v.x - cx;
+            const dy = v.y - cy;
+            const dz = v.z - cz;
+            const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (len > 0.0001) {
+                v.x = cx + (dx / len) * radius;
+                v.y = cy + (dy / len) * radius;
+                v.z = cz + (dz / len) * radius;
+            }
+            pos.setXYZ(i, v.x, v.y, v.z);
+        }
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    /**
+     * Membuat torso organik meruncing (bahu lebih lebar dari pinggang + lengkungan perut)
+     */
+    static createOrganicTorso(wTop, wBot, h, depth) {
+        const geo = this.createRoundedBox(1, h, depth, 0.18, 5);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const y = pos.getY(i);
+            const z = pos.getZ(i);
+            const t = (y / h) + 0.5; // 0 di bawah, 1 di atas
+            const widthScale = wBot + (wTop - wBot) * t + Math.sin(t * Math.PI) * 0.12;
+            const bellyCurve = Math.sin(t * Math.PI) * 0.08;
+            pos.setXYZ(i, x * widthScale, y, z + (z > 0 ? bellyCurve : 0));
+        }
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    /**
+     * Membuat anggota gerak meruncing (lengan/kaki kartun dengan sendi membulat)
+     */
+    static createOrganicLimb(rTop, rBot, height) {
+        const points = [];
+        const steps = 8;
+        for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const cap = Math.sin(t * Math.PI);
+            const r = (rBot + (rTop - rBot) * t) * (0.35 + 0.65 * Math.pow(cap, 0.35));
+            points.push(new THREE.Vector2(Math.max(0.01, r), (t - 0.5) * height));
+        }
+        const geo = new THREE.LatheGeometry(points, 12);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    /**
+     * Material PBR Stylized Cartoon (Kulit, Kain, Logam, Plastik, Karet, Kayu)
+     */
+    static mat(color, type = 'plastic') {
+        const presets = {
+            skin: { roughness: 0.65, metalness: 0.02 },
+            cloth: { roughness: 0.88, metalness: 0.0 },
+            metal: { roughness: 0.25, metalness: 0.75 },
+            plastic: { roughness: 0.38, metalness: 0.08 },
+            rubber: { roughness: 0.78, metalness: 0.05 },
+            wood: { roughness: 0.82, metalness: 0.02 },
+            glass: { roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.75 },
+            emissive: { roughness: 0.2, metalness: 0.1, emissive: color, emissiveIntensity: 0.55 }
+        };
+        const p = presets[type] || presets.plastic;
+        return new THREE.MeshStandardMaterial({
+            color,
+            roughness: p.roughness,
+            metalness: p.metalness,
+            transparent: !!p.transparent,
+            opacity: p.opacity !== undefined ? p.opacity : 1.0,
+            emissive: p.emissive || 0x000000,
+            emissiveIntensity: p.emissiveIntensity || 0
+        });
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 1. AUDIO MANAGER (Web Audio API Synthesizer + Burp/Slam/Laser Effects)
 // ----------------------------------------------------------------------------
 class AudioManager {
     constructor() {
@@ -391,9 +518,7 @@ class AudioManager {
     init() {
         if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) {
-                this.ctx = new AudioCtx();
-            }
+            if (AudioCtx) this.ctx = new AudioCtx();
         }
         if (this.ctx && this.ctx.state === 'suspended') {
             this.ctx.resume();
@@ -404,7 +529,7 @@ class AudioManager {
         this.enabled = !this.enabled;
         if (!this.enabled) {
             this.stopBGM();
-        } else if (window.DuniaErrorGame && window.DuniaErrorGame.state === 'PLAYING') {
+        } else if (window.MonsterSurvivalGame && window.MonsterSurvivalGame.state === 'PLAYING') {
             this.startBGM();
         }
         return this.enabled;
@@ -418,7 +543,7 @@ class AudioManager {
             osc.type = type;
             osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
             if (slideFreq) {
-                osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideFreq), this.ctx.currentTime + duration);
             }
             gain.gain.setValueAtTime(vol, this.ctx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
@@ -429,64 +554,57 @@ class AudioManager {
         } catch (e) {}
     }
 
-    playStep() {
-        this.playTone(130 + Math.random() * 40, 'triangle', 0.06, 0.06, 60);
+    playStep() { this.playTone(140 + Math.random() * 35, 'triangle', 0.055, 0.05, 65); }
+    playJump() { this.playTone(230, 'sine', 0.24, 0.18, 620); }
+    playSlide() { this.playTone(340, 'triangle', 0.22, 0.14, 110); }
+    playDash() { this.playTone(640, 'sawtooth', 0.18, 0.15, 190); }
+    playBounce() { this.playTone(170, 'sine', 0.35, 0.24, 740); }
+    playLaser() { this.playTone(980, 'sawtooth', 0.22, 0.16, 180); }
+    playHorn() {
+        this.playTone(320, 'sawtooth', 0.16, 0.18);
+        setTimeout(() => this.playTone(320, 'sawtooth', 0.24, 0.18), 180);
     }
-
-    playJump() {
-        this.playTone(220, 'sine', 0.25, 0.2, 580);
+    playSlam() {
+        this.playTone(90, 'sawtooth', 0.35, 0.32, 28);
+        this.playTone(160, 'square', 0.18, 0.22, 40);
     }
-
-    playDash() {
-        this.playTone(600, 'sawtooth', 0.18, 0.15, 180);
+    playBurp() {
+        this.playTone(95, 'sawtooth', 0.45, 0.25, 52);
+        setTimeout(() => this.playTone(115, 'triangle', 0.3, 0.2, 45), 140);
     }
-
-    playBounce() {
-        this.playTone(180, 'sine', 0.35, 0.25, 720);
-    }
-
     playHit() {
-        this.playTone(150, 'sawtooth', 0.3, 0.25, 45);
-        setTimeout(() => this.playTone(300, 'square', 0.15, 0.15, 100), 50);
+        this.playTone(165, 'sawtooth', 0.28, 0.24, 48);
+        setTimeout(() => this.playTone(290, 'square', 0.14, 0.14, 95), 45);
     }
-
     playTransform() {
-        const notes = [330, 440, 554, 659, 880];
-        notes.forEach((n, i) => {
-            setTimeout(() => this.playTone(n, 'triangle', 0.12, 0.15), i * 45);
+        [330, 440, 554, 659, 880].forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.12, 0.14), i * 42);
         });
     }
-
     playEventAlert() {
-        this.playTone(520, 'square', 0.12, 0.18);
-        setTimeout(() => this.playTone(780, 'square', 0.2, 0.18), 110);
+        this.playTone(520, 'square', 0.11, 0.16);
+        setTimeout(() => this.playTone(780, 'square', 0.18, 0.16), 100);
     }
-
-    playMonsterRoar() {
-        this.playTone(95, 'sawtooth', 0.4, 0.2, 55);
-    }
-
+    playMonsterRoar() { this.playTone(105, 'sawtooth', 0.38, 0.2, 52); }
     playWin() {
-        const melody = [523, 659, 784, 1046];
-        melody.forEach((n, i) => {
-            setTimeout(() => this.playTone(n, 'triangle', 0.25, 0.2), i * 110);
+        [523, 659, 784, 1046].forEach((n, i) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.24, 0.18), i * 105);
         });
     }
 
     startBGM() {
         if (!this.enabled) return;
         this.stopBGM();
-        // Musik komedi sirkus/kejar-kejaran tempo cepat
         const bassline = [130.8, 164.8, 196.0, 164.8, 146.8, 174.6, 220.0, 196.0];
         this.bgmInterval = setInterval(() => {
             if (!this.enabled || !this.ctx) return;
             const note = bassline[this.bgmStep % bassline.length];
-            this.playTone(note, 'triangle', 0.14, 0.06);
+            this.playTone(note, 'triangle', 0.13, 0.055);
             if (this.bgmStep % 2 === 1) {
-                this.playTone(note * 2, 'sine', 0.08, 0.04);
+                this.playTone(note * 2, 'sine', 0.07, 0.035);
             }
             this.bgmStep++;
-        }, 180);
+        }, 175);
     }
 
     stopBGM() {
@@ -498,17 +616,19 @@ class AudioManager {
 }
 
 // ----------------------------------------------------------------------------
-// 2. CHARACTER SYSTEM (8 Karakter Blocky Gaya Roblox Ekspresif)
+// 2. CHARACTER SYSTEM (10 Karakter Original Stylized 3D + Kemampuan Khusus)
 // ----------------------------------------------------------------------------
 const CHARACTER_ROSTER = [
-    { id: 'bighead', name: 'Manusia Kotak Kepala Besar', icon: '🧑', bodyColor: 0x3b82f6, headColor: 0xfde047, type: 'bighead' },
-    { id: 'watermelon', name: 'Manusia Kepala Semangka', icon: '🍉', bodyColor: 0x16a34a, headColor: 0x22c55e, type: 'watermelon' },
-    { id: 'tvhead', name: 'Manusia Kepala TV', icon: '📺', bodyColor: 0x475569, headColor: 0x1e293b, type: 'tvhead' },
-    { id: 'bucket', name: 'Manusia Kepala Ember', icon: '🪣', bodyColor: 0xf97316, headColor: 0xef4444, type: 'bucket' },
-    { id: 'chicken', name: 'Manusia Kostum Ayam', icon: '🐔', bodyColor: 0xffffff, headColor: 0xffffff, type: 'chicken' },
-    { id: 'bread', name: 'Manusia Berkepala Roti', icon: '🍞', bodyColor: 0xd97706, headColor: 0xf59e0b, type: 'bread' },
-    { id: 'ballhead', name: 'Manusia Kepala Bola', icon: '⚽', bodyColor: 0x0ea5e9, headColor: 0xf8fafc, type: 'ballhead' },
-    { id: 'alien', name: 'Karakter Alien Kecil', icon: '👽', bodyColor: 0x84cc16, headColor: 0xa3e635, type: 'alien' }
+    { id: 'bighead', name: 'Manusia Kotak Kepala Besar', icon: '🧑', shirt: 0x2563eb, pants: 0x1e293b, skin: 0xfdba74, skillDesc: 'Skill: Dash Super Cepat', speedMult: 1.04, jumpMult: 1.0, dashCd: 1.8 },
+    { id: 'watermelon', name: 'Manusia Kepala Semangka', icon: '🍉', shirt: 0x15803d, pants: 0x14532d, skin: 0x22c55e, skillDesc: 'Skill: Pantulan Karet Tinggi', speedMult: 1.0, jumpMult: 1.12, dashCd: 2.0 },
+    { id: 'tvhead', name: 'Manusia Kepala TV', icon: '📺', shirt: 0x475569, pants: 0x0f172a, skin: 0x38bdf8, skillDesc: 'Skill: Cooldown Dash Singkat', speedMult: 1.0, jumpMult: 1.0, dashCd: 1.35 },
+    { id: 'bucket', name: 'Manusia Kepala Ember', icon: '🪣', shirt: 0xea580c, pants: 0x7c2d12, skin: 0xfdba74, skillDesc: 'Skill: Tahan Benturan Ringan', speedMult: 0.98, jumpMult: 1.02, dashCd: 1.9 },
+    { id: 'chicken', name: 'Manusia Kostum Ayam', icon: '🐔', shirt: 0xf8fafc, pants: 0xf59e0b, skin: 0xfef08a, skillDesc: 'Skill: Melayang Lebih Lama', speedMult: 1.02, jumpMult: 1.15, dashCd: 2.0 },
+    { id: 'bread', name: 'Manusia Berkepala Roti', icon: '🍞', shirt: 0xb45309, pants: 0x451a03, skin: 0xfde68a, skillDesc: 'Skill: Tubuh Kenyal Anti-Stun', speedMult: 1.0, jumpMult: 1.05, dashCd: 1.85 },
+    { id: 'ballhead', name: 'Manusia Kepala Bola', icon: '⚽', shirt: 0x0284c7, pants: 0x1e3a8a, skin: 0xf8fafc, skillDesc: 'Skill: Lari Zig-Zag Kilat', speedMult: 1.08, jumpMult: 1.0, dashCd: 1.9 },
+    { id: 'alien', name: 'Karakter Alien Kecil', icon: '👽', shirt: 0x4d7c0f, pants: 0x1a2e05, skin: 0xa3e635, skillDesc: 'Skill: Ukuran Kecil Sulit Kena', speedMult: 1.03, jumpMult: 1.08, dashCd: 1.75 },
+    { id: 'cactus', name: 'Manusia Kepala Kaktus', icon: '🌵', shirt: 0x0d9488, pants: 0x115e59, skin: 0x10b981, skillDesc: 'Skill: Duri Memantulkan Objek', speedMult: 1.0, jumpMult: 1.04, dashCd: 1.8 },
+    { id: 'brobot', name: 'Robot Kardus Rusak', icon: '🤖', shirt: 0x64748b, pants: 0x334155, skin: 0x94a3b8, skillDesc: 'Skill: Roket Turbo Dash', speedMult: 1.05, jumpMult: 1.02, dashCd: 1.5 }
 ];
 
 class CharacterSystem {
@@ -516,134 +636,195 @@ class CharacterSystem {
         const data = CHARACTER_ROSTER.find(c => c.id === charId) || CHARACTER_ROSTER[0];
         const root = new THREE.Group();
 
-        // Material helper
-        const mat = (color) => new THREE.MeshLambertMaterial({ color });
-        const darkMat = mat(0x111827);
-        const whiteMat = mat(0xffffff);
+        const skinMat = StylizedGeo.mat(data.skin, 'skin');
+        const shirtMat = StylizedGeo.mat(data.shirt, 'cloth');
+        const pantsMat = StylizedGeo.mat(data.pants, 'cloth');
+        const shoeMat = StylizedGeo.mat(0xef4444, 'rubber');
+        const whiteMat = StylizedGeo.mat(0xffffff, 'plastic');
+        const darkMat = StylizedGeo.mat(0x111827, 'plastic');
 
-        const isSmall = data.type === 'alien';
-        const scaleFactor = isSmall ? 0.78 : 1.0;
+        const scaleFactor = data.id === 'alien' ? 0.84 : 1.0;
 
-        // Torso (Badan Blocky)
-        const torsoGeo = new THREE.BoxGeometry(1.1, 1.2, 0.65);
-        const torso = new THREE.Mesh(torsoGeo, mat(data.bodyColor));
-        torso.position.y = 1.35;
+        // 1. Torso Organik (Bahu lebar, pinggang ramping, kerah baju)
+        const torso = new THREE.Mesh(StylizedGeo.createOrganicTorso(1.18, 0.92, 1.18, 0.68), shirtMat);
+        torso.position.y = 1.42;
         torso.castShadow = true;
         root.add(torso);
 
-        // Kaki Kiri & Kanan
-        const legGeo = new THREE.BoxGeometry(0.45, 0.85, 0.5);
-        const leftLeg = new THREE.Mesh(legGeo, mat(0x1e3a8a));
-        leftLeg.position.set(-0.3, 0.45, 0);
-        leftLeg.castShadow = true;
-        root.add(leftLeg);
+        // Kerah & Sabuk Pakaian
+        const belt = new THREE.Mesh(StylizedGeo.createRoundedBox(0.96, 0.16, 0.72, 0.05, 2), StylizedGeo.mat(0x1e293b, 'rubber'));
+        belt.position.y = 0.88;
+        root.add(belt);
 
-        const rightLeg = new THREE.Mesh(legGeo, mat(0x1e3a8a));
-        rightLeg.position.set(0.3, 0.45, 0);
-        rightLeg.castShadow = true;
-        root.add(rightLeg);
+        // 2. Kaki Organik dengan Sepatu Kartun
+        const createLeg = (xPos) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(xPos, 0.86, 0);
+            const legMesh = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.24, 0.18, 0.72), pantsMat);
+            legMesh.position.y = -0.35;
+            legMesh.castShadow = true;
+            const shoe = new THREE.Mesh(StylizedGeo.createRoundedBox(0.42, 0.26, 0.68, 0.1, 3), shoeMat);
+            shoe.position.set(0, -0.72, 0.12);
+            shoe.castShadow = true;
+            pivot.add(legMesh, shoe);
+            return pivot;
+        };
+        const leftLeg = createLeg(-0.28);
+        const rightLeg = createLeg(0.28);
+        root.add(leftLeg, rightLeg);
 
-        // Lengan Kiri & Kanan
-        const armGeo = new THREE.BoxGeometry(0.38, 1.0, 0.42);
-        const leftArm = new THREE.Mesh(armGeo, mat(data.headColor));
-        leftArm.position.set(-0.82, 1.4, 0);
-        leftArm.castShadow = true;
-        root.add(leftArm);
+        // 3. Lengan Organik dengan Sarung Tangan / Tangan Kartun
+        const createArm = (xPos) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(xPos, 1.88, 0);
+            const sleeve = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.22, 0.19, 0.42), shirtMat);
+            sleeve.position.y = -0.18;
+            const forearm = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.17, 0.14, 0.48), skinMat);
+            forearm.position.y = -0.52;
+            const hand = new THREE.Mesh(StylizedGeo.createRoundedBox(0.28, 0.28, 0.28, 0.11, 3), skinMat);
+            hand.position.y = -0.8;
+            pivot.add(sleeve, forearm, hand);
+            return pivot;
+        };
+        const leftArm = createArm(-0.68);
+        const rightArm = createArm(0.68);
+        root.add(leftArm, rightArm);
 
-        const rightArm = new THREE.Mesh(armGeo, mat(data.headColor));
-        rightArm.position.set(0.82, 1.4, 0);
-        rightArm.castShadow = true;
-        root.add(rightArm);
-
-        // Grup Kepala (Berbeda tiap karakter)
+        // 4. Grup Kepala Organik & Ekspresif (Mengahdap +Z agar terlihat jelas oleh Front-Facing Camera)
         const headGroup = new THREE.Group();
-        headGroup.position.y = 2.45;
+        headGroup.position.y = 2.48;
         root.add(headGroup);
 
         let headMesh;
-        if (data.type === 'bighead') {
-            headMesh = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.35, 1.35), mat(data.headColor));
-        } else if (data.type === 'watermelon') {
-            headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 12), mat(0x16a34a));
-            // Garis semangka
-            const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.3, 0.3), mat(0x064e3b));
-            headGroup.add(stripe);
-        } else if (data.type === 'tvhead') {
-            headMesh = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.05, 0.95), mat(0x334155));
-            const screen = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.8, 0.1), mat(0x38bdf8));
+        let faceZ = 0.56;
+
+        if (data.id === 'bighead') {
+            headMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(1.36, 1.28, 1.22, 0.34, 5), skinMat);
+            // Rambut Jambul Kartun
+            const hair = new THREE.Mesh(StylizedGeo.createRoundedBox(1.42, 0.42, 1.28, 0.18, 4), StylizedGeo.mat(0x451a03, 'rubber'));
+            hair.position.set(0, 0.56, -0.04);
+            hair.rotation.x = -0.15;
+            headGroup.add(hair);
+            faceZ = 0.6;
+        } else if (data.id === 'watermelon') {
+            headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.74, 18, 16), StylizedGeo.mat(0x16a34a, 'plastic'));
+            headMesh.scale.set(1.05, 1.12, 0.98);
+            // Garis melengkung semangka
+            for (let a = -1; a <= 1; a++) {
+                const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.73, 0.045, 6, 18, Math.PI), StylizedGeo.mat(0x052e16, 'plastic'));
+                stripe.rotation.y = a * 0.45;
+                headGroup.add(stripe);
+            }
+            faceZ = 0.68;
+        } else if (data.id === 'tvhead') {
+            headMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(1.32, 1.08, 0.96, 0.22, 4), StylizedGeo.mat(0x334155, 'metal'));
+            const screen = new THREE.Mesh(StylizedGeo.createRoundedBox(1.06, 0.82, 0.12, 0.08, 3), StylizedGeo.mat(0x38bdf8, 'emissive'));
             screen.position.z = 0.46;
-            headGroup.add(screen);
-            // Antena TV
-            const ant1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.6), mat(0x94a3b8));
-            ant1.position.set(-0.25, 0.75, 0);
-            ant1.rotation.z = 0.4;
+            const ant1 = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.03, 0.015, 0.58), StylizedGeo.mat(0xcbd5e1, 'metal'));
+            ant1.position.set(-0.28, 0.72, 0);
+            ant1.rotation.z = 0.38;
             const ant2 = ant1.clone();
-            ant2.position.set(0.25, 0.75, 0);
-            ant2.rotation.z = -0.4;
-            headGroup.add(ant1, ant2);
-        } else if (data.type === 'bucket') {
-            headMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.5, 1.05, 12), mat(0xef4444));
-            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.07, 8, 16), mat(0xfacc15));
-            rim.rotation.x = Math.PI / 2;
-            rim.position.y = 0.5;
-            headGroup.add(rim);
-        } else if (data.type === 'chicken') {
-            headMesh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.05, 1.0), mat(0xffffff));
-            // Jengger merah & paruh kuning
-            const comb = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.35, 0.65), mat(0xef4444));
-            comb.position.y = 0.65;
-            const beak = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.45, 4), mat(0xf59e0b));
+            ant2.position.set(0.28, 0.72, 0);
+            ant2.rotation.z = -0.38;
+            headGroup.add(screen, ant1, ant2);
+            faceZ = 0.52;
+        } else if (data.id === 'bucket') {
+            // Ember terbalik menutupi sebagian kepala dengan mata mengintip dari bawah
+            headMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(1.05, 0.95, 1.0, 0.28, 4), StylizedGeo.mat(0xfdba74, 'skin'));
+            const bucket = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.58, 0.72, 0.85), StylizedGeo.mat(0xef4444, 'metal'));
+            bucket.position.y = 0.38;
+            const handle = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.035, 6, 16, Math.PI), StylizedGeo.mat(0x94a3b8, 'metal'));
+            handle.position.set(0, 0.2, 0.15);
+            handle.rotation.x = 0.6;
+            headGroup.add(bucket, handle);
+            faceZ = 0.5;
+        } else if (data.id === 'chicken') {
+            headMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(1.08, 1.12, 1.05, 0.35, 4), StylizedGeo.mat(0xffffff, 'cloth'));
+            const comb = new THREE.Mesh(StylizedGeo.createRoundedBox(0.24, 0.38, 0.68, 0.1, 3), StylizedGeo.mat(0xef4444, 'rubber'));
+            comb.position.y = 0.64;
+            const beak = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.22, 0.03, 0.44), StylizedGeo.mat(0xf59e0b, 'plastic'));
             beak.rotation.x = Math.PI / 2;
-            beak.position.set(0, -0.05, 0.65);
+            beak.position.set(0, -0.06, 0.64);
             headGroup.add(comb, beak);
-        } else if (data.type === 'bread') {
-            headMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 0.65), mat(0xfde68a));
-            const crust = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.25, 0.55), mat(0xb45309));
+            faceZ = 0.52;
+        } else if (data.id === 'bread') {
+            headMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(1.18, 1.16, 0.64, 0.22, 4), StylizedGeo.mat(0xfef3c7, 'rubber'));
+            const crust = new THREE.Mesh(StylizedGeo.createRoundedBox(1.28, 1.26, 0.52, 0.24, 4), StylizedGeo.mat(0xb45309, 'rubber'));
             headGroup.add(crust);
-        } else if (data.type === 'ballhead') {
-            headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.72, 14, 14), mat(0xffffff));
-            const patch1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 1.46), darkMat);
-            const patch2 = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.5, 0.5), darkMat);
-            headGroup.add(patch1, patch2);
-        } else {
-            // Alien
-            headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 12), mat(0xa3e635));
-            headMesh.scale.set(1.15, 0.9, 1.0);
-            const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5), mat(0x65a30d));
-            ant.position.y = 0.85;
-            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14), mat(0xf43f5e));
-            orb.position.y = 1.1;
+            faceZ = 0.34;
+        } else if (data.id === 'ballhead') {
+            headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 16), StylizedGeo.mat(0xf8fafc, 'rubber'));
+            const p1 = new THREE.Mesh(StylizedGeo.createRoundedBox(0.45, 0.45, 1.44, 0.1, 2), darkMat);
+            const p2 = new THREE.Mesh(StylizedGeo.createRoundedBox(1.44, 0.45, 0.45, 0.1, 2), darkMat);
+            headGroup.add(p1, p2);
+            faceZ = 0.68;
+        } else if (data.id === 'alien') {
+            headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.78, 18, 16), StylizedGeo.mat(0xa3e635, 'skin'));
+            headMesh.scale.set(1.22, 0.88, 0.96);
+            const ant = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.05, 0.02, 0.52), StylizedGeo.mat(0x65a30d, 'skin'));
+            ant.position.y = 0.82;
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), StylizedGeo.mat(0xf43f5e, 'emissive'));
+            orb.position.y = 1.08;
             headGroup.add(ant, orb);
+            faceZ = 0.72;
+        } else if (data.id === 'cactus') {
+            headMesh = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.56, 0.52, 1.25), StylizedGeo.mat(0x10b981, 'rubber'));
+            const flower = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), StylizedGeo.mat(0xf43f5e, 'plastic'));
+            flower.position.set(0.2, 0.68, 0);
+            const armC = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.18, 0.15, 0.55), StylizedGeo.mat(0x10b981, 'rubber'));
+            armC.position.set(-0.65, 0.15, 0);
+            armC.rotation.z = 0.65;
+            headGroup.add(flower, armC);
+            faceZ = 0.53;
+        } else {
+            // Robot Kardus Rusak
+            headMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(1.18, 1.05, 1.05, 0.16, 4), StylizedGeo.mat(0x94a3b8, 'metal'));
+            const visor = new THREE.Mesh(StylizedGeo.createRoundedBox(0.95, 0.36, 0.15, 0.06, 2), StylizedGeo.mat(0xfacc15, 'emissive'));
+            visor.position.set(0, 0.1, 0.48);
+            const gear = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 12), StylizedGeo.mat(0x475569, 'metal'));
+            gear.position.set(0.62, 0.1, 0);
+            gear.rotation.y = Math.PI / 2;
+            headGroup.add(visor, gear);
+            faceZ = 0.53;
         }
 
         headMesh.castShadow = true;
         headGroup.add(headMesh);
 
-        // Wajah Kartun Ekspresif (Mata Besar & Mulut Kaget)
-        const faceZ = data.type === 'tvhead' ? 0.53 : (data.type === 'watermelon' || data.type === 'ballhead' ? 0.68 : 0.62);
-        const eyeGeo = new THREE.BoxGeometry(0.24, 0.28, 0.1);
-        const pupilGeo = new THREE.BoxGeometry(0.12, 0.14, 0.12);
+        // Wajah Kartun Ekspresif (Mata Bulat, Pupil, Alis Panik, Mulut Terbuka)
+        const eyeGeo = new THREE.SphereGeometry(0.17, 12, 10);
+        const pupilGeo = new THREE.SphereGeometry(0.09, 10, 8);
 
         const eyeL = new THREE.Mesh(eyeGeo, whiteMat);
-        eyeL.position.set(-0.25, 0.1, faceZ);
+        eyeL.scale.set(0.9, 1.15, 0.6);
+        eyeL.position.set(-0.24, 0.08, faceZ);
         const pupilL = new THREE.Mesh(pupilGeo, darkMat);
-        pupilL.position.set(-0.25, 0.1, faceZ + 0.03);
+        pupilL.position.set(-0.24, 0.08, faceZ + 0.07);
 
-        const eyeR = new THREE.Mesh(eyeGeo, whiteMat);
-        eyeR.position.set(0.25, 0.1, faceZ);
-        const pupilR = new THREE.Mesh(pupilGeo, darkMat);
-        pupilR.position.set(0.25, 0.1, faceZ + 0.03);
+        const eyeR = eyeL.clone();
+        eyeR.position.set(0.24, 0.08, faceZ);
+        const pupilR = pupilL.clone();
+        pupilR.position.set(0.24, 0.08, faceZ + 0.07);
 
-        const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.12), mat(0xef4444));
-        mouth.position.set(0, -0.25, faceZ);
+        // Alis panik miring
+        const browL = new THREE.Mesh(StylizedGeo.createRoundedBox(0.28, 0.07, 0.08, 0.02, 2), darkMat);
+        browL.position.set(-0.25, 0.29, faceZ + 0.04);
+        browL.rotation.z = 0.28;
+        const browR = browL.clone();
+        browR.position.set(0.25, 0.29, faceZ + 0.04);
+        browR.rotation.z = -0.28;
 
-        headGroup.add(eyeL, pupilL, eyeR, pupilR, mouth);
+        // Mulut berteriak
+        const mouth = new THREE.Mesh(StylizedGeo.createRoundedBox(0.32, 0.26, 0.12, 0.08, 3), StylizedGeo.mat(0x991b1b, 'rubber'));
+        mouth.position.set(0, -0.24, faceZ);
 
-        // Mesh semangka penuh (untuk event berubah jadi semangka)
-        const fullMelon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 14), mat(0x16a34a));
-        const melonStripe = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.4, 0.4), mat(0x052e16));
-        fullMelon.add(melonStripe);
-        fullMelon.position.y = 1.1;
+        headGroup.add(eyeL, pupilL, eyeR, pupilR, browL, browR, mouth);
+
+        // Bentuk Semangka Raksasa (untuk event berubah jadi semangka)
+        const fullMelon = new THREE.Mesh(new THREE.SphereGeometry(1.08, 18, 16), StylizedGeo.mat(0x16a34a, 'plastic'));
+        const melonBand = new THREE.Mesh(new THREE.TorusGeometry(1.07, 0.07, 8, 20), StylizedGeo.mat(0x052e16, 'plastic'));
+        fullMelon.add(melonBand);
+        fullMelon.position.y = 1.08;
         fullMelon.visible = false;
         root.add(fullMelon);
 
@@ -651,6 +832,7 @@ class CharacterSystem {
 
         return {
             mesh: root,
+            data,
             torso,
             headGroup,
             leftLeg,
@@ -665,24 +847,32 @@ class CharacterSystem {
 }
 
 // ----------------------------------------------------------------------------
-// 3. MONSTER AI: KULKAS KAKI (Desain Konyol & Animasi Mengejar)
+// 3. MONSTER AI: 3 MONSTER BERBEDA (Kulkas Kaki, Burger Raksasa, Penyedot Debu)
 // ----------------------------------------------------------------------------
 class MonsterAI {
     constructor(scene, audio) {
         this.scene = scene;
         this.audio = audio;
         this.group = new THREE.Group();
-        this.distanceBehind = 9.0; // Jarak di belakang pemain (semakin kecil = semakin dekat!)
+        this.type = 'fridge'; // 'fridge' | 'burger' | 'vacuum'
+        this.aiState = 'CHASE'; // IDLE, CHASE, SURGE, STUMBLE, SLIP, CATCH
+        this.distanceBehind = 8.5; // Jarak di belakang pemain (pada sumbu -Z)
         this.x = 0;
         this.y = 0;
         this.runCycle = 0;
         this.slipTimer = 0;
+        this.stumbleTimer = 0;
         this.jumpTimer = 0;
         this.doorOpenTimer = 0;
-        this.skin = 'classic';
+        this.aggressiveness = 1.0;
 
         this.buildMesh();
         this.scene.add(this.group);
+    }
+
+    setType(type) {
+        this.type = type;
+        this.buildMesh();
     }
 
     buildMesh() {
@@ -690,96 +880,187 @@ class MonsterAI {
             this.group.remove(this.group.children[0]);
         }
 
-        const colors = {
-            classic: { body: 0xef4444, door: 0xf87171, trim: 0xe2e8f0 },
-            gold: { body: 0xf59e0b, door: 0xfbbf24, trim: 0xffffff },
-            toxic: { body: 0x22c55e, door: 0x4ade80, trim: 0x111827 },
-            cyber: { body: 0x9333ea, door: 0xc084fc, trim: 0x38bdf8 }
-        };
-        const pal = colors[this.skin] || colors.classic;
+        if (this.type === 'burger') {
+            this.buildBurgerMonster();
+        } else if (this.type === 'vacuum') {
+            this.buildVacuumMonster();
+        } else {
+            this.buildFridgeMonster();
+        }
+    }
 
-        const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+    buildFridgeMonster() {
+        const bodyMat = StylizedGeo.mat(0xef4444, 'metal');
+        const doorMat = StylizedGeo.mat(0xf87171, 'metal');
+        const chromeMat = StylizedGeo.mat(0xe2e8f0, 'metal');
+        const interiorMat = StylizedGeo.mat(0xe0f2fe, 'plastic');
 
-        // Badan Kulkas Raksasa
         this.bodyGroup = new THREE.Group();
-        this.bodyGroup.position.y = 2.6;
+        this.bodyGroup.position.y = 2.65;
         this.group.add(this.bodyGroup);
 
-        const mainBox = new THREE.Mesh(new THREE.BoxGeometry(2.3, 3.4, 1.9), mat(pal.body));
+        // Badan kulkas membulat modern (2 kompartemen: freezer atas & kulkas bawah)
+        const mainBox = new THREE.Mesh(StylizedGeo.createRoundedBox(2.35, 3.45, 1.85, 0.25, 5), bodyMat);
         mainBox.castShadow = true;
         this.bodyGroup.add(mainBox);
 
-        // Bagian Dalam Kulkas (Terlihat saat pintu terbuka)
-        const inside = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.0, 0.3), mat(0xe0f2fe));
-        inside.position.z = 0.85;
-        this.bodyGroup.add(inside);
+        // Interior kulkas & lampu dingin
+        const inside = new THREE.Mesh(StylizedGeo.createRoundedBox(2.05, 3.1, 0.35, 0.08, 3), interiorMat);
+        inside.position.z = 0.8;
+        this.interiorLight = new THREE.PointLight(0x38bdf8, 0, 8);
+        this.interiorLight.position.set(0, 0.4, 1.2);
+        this.bodyGroup.add(inside, this.interiorLight);
 
-        // Rak dan makanan di dalam kulkas
-        const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.4), mat(0xffffff));
-        shelf.position.set(0, 0.2, 0.9);
-        const milk = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 0.4), mat(0x38bdf8));
-        milk.position.set(-0.4, 0.55, 0.9);
+        // Rak & botol susu di dalam
+        const shelf = new THREE.Mesh(StylizedGeo.createRoundedBox(1.9, 0.08, 0.4, 0.02, 2), StylizedGeo.mat(0xffffff, 'glass'));
+        shelf.position.set(0, 0.1, 0.88);
+        const milk = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.22, 0.16, 0.65), StylizedGeo.mat(0x38bdf8, 'plastic'));
+        milk.position.set(-0.45, 0.48, 0.88);
         this.bodyGroup.add(shelf, milk);
 
-        // Engsel Pintu Kulkas (Bisa membuka dan menutup!)
+        // Engsel Pintu Utama (Menghadap +Z ke arah pemain)
         this.doorPivot = new THREE.Group();
-        this.doorPivot.position.set(-1.15, 0, 0.95);
+        this.doorPivot.position.set(-1.15, -0.35, 0.92);
         this.bodyGroup.add(this.doorPivot);
 
-        const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(2.3, 3.3, 0.22), mat(pal.door));
+        const doorMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(2.32, 2.35, 0.22, 0.14, 4), doorMat);
         doorMesh.position.set(1.15, 0, 0);
         doorMesh.castShadow = true;
-        this.doorPivot.add(doorMesh);
+        const handle = new THREE.Mesh(StylizedGeo.createRoundedBox(0.14, 1.05, 0.2, 0.05, 3), chromeMat);
+        handle.position.set(2.05, 0.1, 0.18);
+        this.doorPivot.add(doorMesh, handle);
 
-        // Pegangan Pintu Metalik
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.1, 0.2), mat(pal.trim));
-        handle.position.set(2.05, 0.2, 0.18);
-        this.doorPivot.add(handle);
+        // Pintu Freezer Atas (Tempat wajah marah kulkas)
+        const freezerDoor = new THREE.Mesh(StylizedGeo.createRoundedBox(2.32, 0.95, 0.22, 0.14, 4), doorMat);
+        freezerDoor.position.set(0, 1.25, 0.92);
+        this.bodyGroup.add(freezerDoor);
 
-        // Mata Kartun Raksasa & Alis Marah di atas Kulkas
-        const eyeGeo = new THREE.SphereGeometry(0.36, 10, 10);
-        const pupilGeo = new THREE.SphereGeometry(0.18, 8, 8);
+        // Mata Menyala & Alis Garang
+        const eyeGeo = new THREE.SphereGeometry(0.32, 14, 12);
+        this.eyeMat = StylizedGeo.mat(0xffffff, 'plastic');
+        const eyeL = new THREE.Mesh(eyeGeo, this.eyeMat);
+        eyeL.position.set(-0.52, 1.32, 1.04);
+        const pupL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), StylizedGeo.mat(0x000000, 'plastic'));
+        pupL.position.set(-0.52, 1.32, 1.32);
 
-        const eyeL = new THREE.Mesh(eyeGeo, mat(0xffffff));
-        eyeL.position.set(-0.55, 1.1, 1.0);
-        const pupL = new THREE.Mesh(pupilGeo, mat(0x000000));
-        pupL.position.set(-0.55, 1.1, 1.3);
+        const eyeR = eyeL.clone();
+        eyeR.position.set(0.52, 1.32, 1.04);
+        const pupR = pupL.clone();
+        pupR.position.set(0.52, 1.32, 1.32);
 
-        const eyeR = new THREE.Mesh(eyeGeo, mat(0xffffff));
-        eyeR.position.set(0.55, 1.1, 1.0);
-        const pupR = new THREE.Mesh(pupilGeo, mat(0x000000));
-        pupR.position.set(0.55, 1.1, 1.3);
+        const browL = new THREE.Mesh(StylizedGeo.createRoundedBox(0.68, 0.15, 0.18, 0.05, 2), StylizedGeo.mat(0x111827, 'rubber'));
+        browL.position.set(-0.52, 1.66, 1.15);
+        browL.rotation.z = -0.32;
+        const browR = browL.clone();
+        browR.position.set(0.52, 1.66, 1.15);
+        browR.rotation.z = 0.32;
 
-        const browL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.16, 0.2), mat(0x000000));
-        browL.position.set(-0.55, 1.48, 1.15);
-        browL.rotation.z = -0.35;
+        // Mulut di bagian atas pintu bawah
+        this.mouthMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(1.15, 0.42, 0.18, 0.1, 3), StylizedGeo.mat(0x111827, 'rubber'));
+        this.mouthMesh.position.set(0, 0.65, 1.04);
 
-        const browR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.16, 0.2), mat(0x000000));
-        browR.position.set(0.55, 1.48, 1.15);
-        browR.rotation.z = 0.35;
+        this.bodyGroup.add(eyeL, pupL, eyeR, pupR, browL, browR, this.mouthMesh);
 
-        // Mulut Bergerigi Komedi
-        const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.45, 0.2), mat(0x111827));
-        mouth.position.set(0, 0.45, 1.05);
-        const tooth1 = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.25, 4), mat(0xffffff));
-        tooth1.rotation.x = Math.PI;
-        tooth1.position.set(-0.3, 0.58, 1.12);
-        const tooth2 = tooth1.clone();
-        tooth2.position.set(0.3, 0.58, 1.12);
+        // Kaki Manusia Berotot & Sepatu Kets
+        this.buildHumanLegs(0xfdba74, 0x1d4ed8);
+    }
 
-        this.bodyGroup.add(eyeL, pupL, eyeR, pupR, browL, browR, mouth, tooth1, tooth2);
+    buildBurgerMonster() {
+        const bunMat = StylizedGeo.mat(0xd97706, 'rubber');
+        const pattyMat = StylizedGeo.mat(0x451a03, 'rubber');
+        const lettuceMat = StylizedGeo.mat(0x22c55e, 'plastic');
+        const cheeseMat = StylizedGeo.mat(0xfacc15, 'plastic');
 
-        // DUA KAKI MANUSIA LUCU BERSEPATU MERAH
+        this.bodyGroup = new THREE.Group();
+        this.bodyGroup.position.y = 2.35;
+        this.group.add(this.bodyGroup);
+
+        // Roti Bawah
+        const botBun = new THREE.Mesh(StylizedGeo.createRoundedBox(2.5, 0.65, 2.5, 0.28, 5), bunMat);
+        botBun.position.y = -0.85;
+        // Daging Patty Tebal
+        const patty = new THREE.Mesh(StylizedGeo.createRoundedBox(2.65, 0.55, 2.65, 0.24, 5), pattyMat);
+        patty.position.y = -0.35;
+        // Keju Meleleh
+        const cheese = new THREE.Mesh(StylizedGeo.createRoundedBox(2.75, 0.18, 2.75, 0.06, 3), cheeseMat);
+        cheese.position.y = -0.02;
+        cheese.rotation.y = 0.35;
+        // Selada Keriting
+        const lettuce = new THREE.Mesh(StylizedGeo.createRoundedBox(2.8, 0.25, 2.8, 0.1, 4), lettuceMat);
+        lettuce.position.y = 0.18;
+
+        this.bodyGroup.add(botBun, patty, cheese, lettuce);
+
+        // Roti Atas sebagai Rahang yang Bisa Menganga (doorPivot)
+        this.doorPivot = new THREE.Group();
+        this.doorPivot.position.set(0, 0.3, -1.1);
+        this.bodyGroup.add(this.doorPivot);
+
+        const topBun = new THREE.Mesh(new THREE.SphereGeometry(1.38, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), bunMat);
+        topBun.position.set(0, 0, 1.1);
+        topBun.scale.set(1.0, 0.85, 1.0);
+        this.doorPivot.add(topBun);
+
+        // Mata Kartun Besar di Atas Roti
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), StylizedGeo.mat(0xffffff, 'plastic'));
+        eyeL.position.set(-0.5, 0.85, 1.9);
+        const pupL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), StylizedGeo.mat(0x000000, 'plastic'));
+        pupL.position.set(-0.5, 0.85, 2.18);
+        const eyeR = eyeL.clone();
+        eyeR.position.set(0.5, 0.85, 1.9);
+        const pupR = pupL.clone();
+        pupR.position.set(0.5, 0.85, 2.18);
+        this.doorPivot.add(eyeL, pupL, eyeR, pupR);
+
+        this.buildHumanLegs(0xfacc15, 0xef4444);
+    }
+
+    buildVacuumMonster() {
+        // Robot Penyedot Debu Turbo (Kecil, Super Cepat, Mulut Penyedot Raksasa)
+        const shellMat = StylizedGeo.mat(0x7c3aed, 'metal');
+        const trimMat = StylizedGeo.mat(0x38bdf8, 'emissive');
+
+        this.bodyGroup = new THREE.Group();
+        this.bodyGroup.position.y = 1.65;
+        this.group.add(this.bodyGroup);
+
+        const disc = new THREE.Mesh(StylizedGeo.createOrganicLimb(1.35, 1.5, 1.15), shellMat);
+        disc.castShadow = true;
+        const bumper = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.16, 10, 22), trimMat);
+        bumper.rotation.x = Math.PI / 2;
+        bumper.position.y = -0.2;
+
+        // Mulut corong penyedot di depan (+Z)
+        this.doorPivot = new THREE.Group();
+        this.doorPivot.position.set(0, -0.1, 1.3);
+        const nozzle = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.75, 0.45, 0.8), StylizedGeo.mat(0x1e293b, 'rubber'));
+        nozzle.rotation.x = Math.PI / 2;
+        this.doorPivot.add(nozzle);
+
+        // Mata Laser Merah
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), StylizedGeo.mat(0xf43f5e, 'emissive'));
+        eyeL.position.set(-0.48, 0.45, 1.15);
+        const eyeR = eyeL.clone();
+        eyeR.position.set(0.48, 0.45, 1.15);
+
+        this.bodyGroup.add(disc, bumper, this.doorPivot, eyeL, eyeR);
+        this.buildHumanLegs(0x94a3b8, 0x0f172a);
+    }
+
+    buildHumanLegs(skinColor, shoeColor) {
+        const legMat = StylizedGeo.mat(skinColor, 'skin');
+        const shoeMat = StylizedGeo.mat(shoeColor, 'rubber');
+
         this.leftLegGroup = new THREE.Group();
-        this.leftLegGroup.position.set(-0.65, 1.0, 0);
-        const thighL = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 1.0), mat(0xfde047));
-        thighL.position.y = -0.4;
-        const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.95), mat(0x2563eb));
-        shoeL.position.set(0, -0.9, 0.2);
+        this.leftLegGroup.position.set(-0.62, 1.05, 0);
+        const thighL = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.26, 0.2, 0.95), legMat);
+        thighL.position.y = -0.45;
+        const shoeL = new THREE.Mesh(StylizedGeo.createRoundedBox(0.56, 0.34, 0.98, 0.14, 4), shoeMat);
+        shoeL.position.set(0, -0.92, 0.22);
         this.leftLegGroup.add(thighL, shoeL);
 
         this.rightLegGroup = new THREE.Group();
-        this.rightLegGroup.position.set(0.65, 1.0, 0);
+        this.rightLegGroup.position.set(0.62, 1.05, 0);
         const thighR = thighL.clone();
         const shoeR = shoeL.clone();
         this.rightLegGroup.add(thighR, shoeR);
@@ -787,25 +1068,34 @@ class MonsterAI {
         this.group.add(this.leftLegGroup, this.rightLegGroup);
     }
 
-    setSkin(skin) {
-        this.skin = skin;
-        this.buildMesh();
-    }
-
     reset() {
+        this.aiState = 'CHASE';
         this.distanceBehind = 8.5;
         this.x = 0;
         this.y = 0;
         this.slipTimer = 0;
+        this.stumbleTimer = 0;
         this.jumpTimer = 0;
         this.doorOpenTimer = 0;
         this.group.rotation.set(0, 0, 0);
+        this.bodyGroup.rotation.set(0, 0, 0);
+        this.bodyGroup.scale.set(1, 1, 1);
+        if (this.interiorLight) this.interiorLight.intensity = 0;
+        if (this.eyeMat) this.eyeMat.emissive.setHex(0x000000);
     }
 
     slipOnBanana() {
+        this.aiState = 'SLIP';
         this.slipTimer = 2.4;
-        this.distanceBehind = Math.min(15, this.distanceBehind + 4.5);
+        this.distanceBehind = Math.min(15.5, this.distanceBehind + 4.8);
         this.audio.playHit();
+    }
+
+    stumbleOnObstacle() {
+        if (this.slipTimer > 0) return;
+        this.aiState = 'STUMBLE';
+        this.stumbleTimer = 0.85;
+        this.distanceBehind = Math.min(14.5, this.distanceBehind + 2.2);
     }
 
     openDoorAction() {
@@ -813,63 +1103,84 @@ class MonsterAI {
         this.audio.playMonsterRoar();
     }
 
-    update(dt, playerZ, playerX, playerSpeed, chaosLevel) {
-        // Mengikuti jalur pemain dengan sedikit keterlambatan lucu
-        this.x += (playerX - this.x) * Math.min(1, dt * 4.5);
+    update(dt, playerZ, playerX, chaosLevel, isScared) {
+        // Mengikuti jalur pemain dengan inersia realistis
+        const trackSpeed = this.type === 'vacuum' ? 6.5 : 4.2;
+        this.x += (playerX - this.x) * Math.min(1, dt * trackSpeed);
 
-        // Jika terpeleset kulit pisang
         if (this.slipTimer > 0) {
             this.slipTimer -= dt;
-            this.bodyGroup.rotation.x = -1.2; // Terlentang ke belakang
-            this.bodyGroup.rotation.z = Math.sin(this.slipTimer * 15) * 0.4;
-            this.y = Math.abs(Math.sin(this.slipTimer * 8)) * 0.8;
-            this.distanceBehind += dt * 1.5;
+            this.bodyGroup.rotation.x = -1.25;
+            this.bodyGroup.rotation.z = Math.sin(this.slipTimer * 16) * 0.42;
+            this.y = Math.abs(Math.sin(this.slipTimer * 8)) * 0.75;
+            this.distanceBehind += dt * 1.4;
+            if (this.slipTimer <= 0) this.aiState = 'CHASE';
+        } else if (this.stumbleTimer > 0) {
+            this.stumbleTimer -= dt;
+            this.bodyGroup.rotation.x = 0.55;
+            this.bodyGroup.rotation.z = Math.sin(this.stumbleTimer * 22) * 0.35;
+            this.distanceBehind += dt * 0.9;
+            if (this.stumbleTimer <= 0) this.aiState = 'CHASE';
         } else {
-            this.bodyGroup.rotation.x = 0.15; // Condong mengejar
-            // Kecepatan mengejar adaptif agar menegangkan tapi adil
-            const targetDist = Math.max(3.8, 7.5 - chaosLevel * 0.45);
-            if (this.distanceBehind > targetDist) {
-                this.distanceBehind -= dt * (1.2 + chaosLevel * 0.25);
+            this.bodyGroup.rotation.x = 0.14;
+            // Jika event kulkas takut pada pemain aktif, kulkas mundur ketakutan!
+            if (isScared) {
+                this.distanceBehind = Math.min(15.0, this.distanceBehind + dt * 4.5);
+                this.bodyGroup.rotation.z = Math.sin(Date.now() * 0.03) * 0.25;
             } else {
-                this.distanceBehind += Math.sin(Date.now() * 0.004) * dt * 1.1;
+                const speedBonus = (this.type === 'vacuum' ? 1.3 : 1.0) * this.aggressiveness;
+                const targetDist = Math.max(3.4, 7.6 - chaosLevel * 0.45);
+                if (this.distanceBehind > targetDist) {
+                    this.distanceBehind -= dt * (1.25 + chaosLevel * 0.25) * speedBonus;
+                } else {
+                    this.distanceBehind += Math.sin(Date.now() * 0.004) * dt * 1.05;
+                }
             }
 
-            // Lompatan konyol acak
-            if (this.jumpTimer <= 0 && Math.random() < 0.008) {
-                this.jumpTimer = 0.65;
+            // Lompatan konyol berkala
+            if (this.jumpTimer <= 0 && Math.random() < 0.009) {
+                this.jumpTimer = 0.62;
             }
             if (this.jumpTimer > 0) {
                 this.jumpTimer -= dt;
-                this.y = Math.sin((this.jumpTimer / 0.65) * Math.PI) * 2.4;
+                this.y = Math.sin((this.jumpTimer / 0.62) * Math.PI) * 2.3;
             } else {
-                this.y = Math.abs(Math.sin(this.runCycle)) * 0.35;
+                this.y = Math.abs(Math.sin(this.runCycle)) * 0.34;
             }
 
-            // Animasi kaki manusia berlari cepat & goyang kanan-kiri
-            this.runCycle += dt * 18;
+            // Animasi kaki berlari
+            const legSpeed = this.type === 'vacuum' ? 24 : 17;
+            this.runCycle += dt * legSpeed;
             this.leftLegGroup.rotation.x = Math.sin(this.runCycle) * 1.1;
             this.rightLegGroup.rotation.x = -Math.sin(this.runCycle) * 1.1;
-            this.bodyGroup.rotation.z = Math.cos(this.runCycle) * 0.16;
+            if (!isScared) {
+                this.bodyGroup.rotation.z = Math.cos(this.runCycle) * 0.15;
+            }
         }
 
-        // Animasi pintu kulkas membuka & menutup
-        if (this.doorOpenTimer > 0) {
-            this.doorOpenTimer -= dt;
-            this.doorPivot.rotation.y = -1.35;
-        } else {
-            // Sesekali pintu bergetar
-            this.doorPivot.rotation.y = Math.max(0, Math.sin(this.runCycle * 0.5) * 0.2) * -1;
+        // Animasi pintu kulkas / mulut burger membuka-menutup
+        if (this.doorPivot) {
+            if (this.type === 'fridge') {
+                this.doorPivot.rotation.y = this.doorOpenTimer > 0 ? -1.35 : -Math.max(0, Math.sin(this.runCycle * 0.5) * 0.25);
+            } else if (this.type === 'burger') {
+                this.doorPivot.rotation.x = this.doorOpenTimer > 0 ? -0.55 : -Math.abs(Math.sin(this.runCycle * 0.5)) * 0.28;
+            } else if (this.type === 'vacuum') {
+                const pulse = 1 + Math.sin(this.runCycle) * 0.15;
+                this.doorPivot.scale.set(pulse, pulse, 1);
+            }
         }
+        if (this.doorOpenTimer > 0) this.doorOpenTimer -= dt;
 
-        // Posisi kulkas di belakang pemain (Pemain bergerak ke arah -Z)
-        this.group.position.set(this.x, this.y, playerZ + this.distanceBehind);
-        // Kulkas menghadap ke -Z (arah pemain)
-        this.group.rotation.y = Math.PI;
+        // PENTING: Dalam Front-Facing Chase Camera, pemain berlari ke arah +Z (menuju kamera),
+        // sehingga monster mengejar dari BELAKANG pemain pada posisi Z = playerZ - distanceBehind,
+        // menghadap ke +Z (rotasi Y = 0)!
+        this.group.position.set(this.x, this.y, playerZ - this.distanceBehind);
+        this.group.rotation.y = 0;
     }
 }
 
 // ----------------------------------------------------------------------------
-// 4. ABSURD EVENT DIRECTOR (12 Kejadian Absurd Nyata & Berdampak Gameplay)
+// 4. ABSURD EVENT DIRECTOR (12 Kejadian Absurd Berdampak Nyata pada Gameplay)
 // ----------------------------------------------------------------------------
 const ABSURD_EVENTS = [
     { id: 'noodle_road', name: 'JALAN JADI MI RAKSASA!', duration: 8, icon: '🍜' },
@@ -877,19 +1188,19 @@ const ABSURD_EVENTS = [
     { id: 'sky_hammers', name: 'HUJAN PALU RAKSASA!', duration: 7, icon: '🔨' },
     { id: 'giant_player', name: 'PEMAIN JADI RAKSASA!', duration: 8, icon: '🦖' },
     { id: 'watermelon_form', name: 'BERUBAH JADI SEMANGKA!', duration: 7, icon: '🍉' },
-    { id: 'banana_slip', name: 'KULKAS TERPELESET PISANG!', duration: 4, icon: '🍌' },
+    { id: 'banana_slip', name: 'MONSTER TERPELESET PISANG!', duration: 4, icon: '🍌' },
     { id: 'trampoline_road', name: 'JALAN JADI TRAMPOLIN!', duration: 8, icon: '🎪' },
-    { id: 'giant_eyeball', name: 'BOLA MATA RAKSASA MENGEJAR!', duration: 7, icon: '👁️' },
+    { id: 'monster_scared', name: 'MONSTER TAKUT PADA KAMU!', duration: 6, icon: '😱' },
     { id: 'low_gravity', name: 'GRAVITASI BULAN RINGAN!', duration: 8, icon: '🪐' },
     { id: 'sky_launch', name: 'TERPENTAL KE ANGKASA!', duration: 4, icon: '🚀' },
     { id: 'swimming_pool', name: 'LANTAI BERUBAH JADI KOLAM!', duration: 8, icon: '🏊' },
-    { id: 'fridge_chickens', name: 'KULKAS MEMUNTAHKAN AYAM!', duration: 6, icon: '🐔' }
+    { id: 'fridge_chickens', name: 'MONSTER MEMUNTAHKAN AYAM!', duration: 6, icon: '🐔' }
 ];
 
 class AbsurdEventDirector {
     constructor(game) {
         this.game = game;
-        this.activeEvents = new Map(); // id -> remainingTime
+        this.activeEvents = new Map();
         this.chaosLevel = 1;
         this.eventCooldown = 3.5;
         this.eventsTriggeredCount = 0;
@@ -899,7 +1210,7 @@ class AbsurdEventDirector {
     reset() {
         this.activeEvents.clear();
         this.chaosLevel = 1;
-        this.eventCooldown = 2.8;
+        this.eventCooldown = 3.0;
         this.eventsTriggeredCount = 0;
         this.surpriseTriggered = false;
         this.clearVisualModifiers();
@@ -907,16 +1218,11 @@ class AbsurdEventDirector {
 
     clearVisualModifiers() {
         const g = this.game;
-        if (g.roadMat) {
-            g.roadMat.color.setHex(0x334155);
-        }
+        if (g.roadMat) g.roadMat.color.setHex(g.currentArenaRoadColor || 0x334155);
         if (g.player) {
             g.player.setGiant(false);
             g.player.setWatermelon(false);
             g.player.gravityScale = 1.0;
-        }
-        if (g.eyeballMesh) {
-            g.eyeballMesh.visible = false;
         }
     }
 
@@ -931,16 +1237,17 @@ class AbsurdEventDirector {
         this.activeEvents.set(ev.id, ev.duration);
         this.eventsTriggeredCount++;
         this.game.audio.playEventAlert();
-        this.game.cameraCtrl.shake(0.45);
+        this.game.cameraCtrl.shake(0.38, 0.32);
         this.game.ui.showEventBanner(`${ev.icon} ${ev.name}`);
+        this.game.replaySys.markHighlight(`EVENT: ${ev.name}`);
 
         const p = this.game.player;
         const m = this.game.monster;
 
         switch (ev.id) {
             case 'noodle_road':
-                this.game.roadMat.color.setHex(0xfacc15); // Kuning Mi
-                this.game.spawnFloatingProps('noodle');
+                this.game.roadMat.color.setHex(0xfacc15);
+                this.game.spawnNoodleProps();
                 break;
             case 'giant_duck':
                 this.game.spawnGiantDuck();
@@ -961,23 +1268,23 @@ class AbsurdEventDirector {
                 m.slipOnBanana();
                 break;
             case 'trampoline_road':
-                this.game.roadMat.color.setHex(0xec4899); // Pink Trampolin
-                p.bounceUp(22);
+                this.game.roadMat.color.setHex(0xec4899);
+                p.bounceUp(21);
                 break;
-            case 'giant_eyeball':
-                this.game.activateGiantEyeball();
+            case 'monster_scared':
+                this.game.audio.playMonsterRoar();
                 break;
             case 'low_gravity':
-                p.gravityScale = 0.42;
-                p.bounceUp(16);
+                p.gravityScale = 0.44;
+                p.bounceUp(15);
                 break;
             case 'sky_launch':
-                p.bounceUp(30);
-                this.game.spawnParticles(p.x, p.y + 1, p.z, 0x38bdf8, 20);
+                p.bounceUp(28);
+                this.game.spawnParticles(p.x, p.y + 1, p.z, 0x38bdf8, 18);
                 break;
             case 'swimming_pool':
-                this.game.roadMat.color.setHex(0x06b6d4); // Biru Kolam
-                this.game.spawnParticles(p.x, 0.5, p.z, 0xffffff, 18);
+                this.game.roadMat.color.setHex(0x06b6d4);
+                this.game.spawnParticles(p.x, 0.5, p.z, 0xffffff, 16);
                 break;
             case 'fridge_chickens':
                 m.openDoorAction();
@@ -987,17 +1294,15 @@ class AbsurdEventDirector {
     }
 
     update(dt, elapsedTime, maxDuration) {
-        // Tingkatkan level kekacauan seiring waktu
         this.chaosLevel = Math.min(10, 1 + Math.floor(elapsedTime / 6));
 
-        // Kejutan besar menjelang akhir (7 detik terakhir)
+        // Kejutan besar menjelang akhir sesi
         if (!this.surpriseTriggered && maxDuration < 900 && (maxDuration - elapsedTime) <= 7.5 && (maxDuration - elapsedTime) > 6.5) {
             this.surpriseTriggered = true;
-            this.triggerEvent('giant_eyeball');
             this.triggerEvent('trampoline_road');
+            this.triggerEvent('fridge_chickens');
         }
 
-        // Update durasi event aktif
         for (const [id, timeLeft] of this.activeEvents.entries()) {
             const nextTime = timeLeft - dt;
             if (nextTime <= 0) {
@@ -1008,17 +1313,14 @@ class AbsurdEventDirector {
             }
         }
 
-        // Pemicu otomatis berkala
         this.eventCooldown -= dt;
         if (this.eventCooldown <= 0) {
-            // Pilih event yang belum aktif
             const candidates = ABSURD_EVENTS.filter(e => !this.activeEvents.has(e.id));
             if (candidates.length > 0) {
                 const chosen = candidates[Math.floor(Math.random() * candidates.length)];
                 this.triggerEvent(chosen.id);
             }
-            // Semakin tinggi chaos, semakin sering event terjadi
-            this.eventCooldown = Math.max(2.6, 5.2 - this.chaosLevel * 0.3);
+            this.eventCooldown = Math.max(3.2, 5.8 - this.chaosLevel * 0.28);
         }
     }
 
@@ -1027,37 +1329,39 @@ class AbsurdEventDirector {
         if (id === 'giant_player') p.setGiant(false);
         if (id === 'watermelon_form') p.setWatermelon(false);
         if (id === 'low_gravity') p.gravityScale = 1.0;
-        if (id === 'giant_eyeball' && this.game.eyeballMesh) {
-            this.game.eyeballMesh.visible = false;
-        }
         if ((id === 'noodle_road' || id === 'trampoline_road' || id === 'swimming_pool') &&
             !this.hasEvent('noodle_road') && !this.hasEvent('trampoline_road') && !this.hasEvent('swimming_pool')) {
-            this.game.roadMat.color.setHex(0x334155);
+            this.game.roadMat.color.setHex(this.game.currentArenaRoadColor || 0x334155);
         }
     }
 }
 
 // ----------------------------------------------------------------------------
-// 5. PLAYER CONTROLLER & COMEDY PHYSICS
+// 5. PLAYER CONTROLLER & COMEDY COLLISION PHYSICS
+// (Berlari ke arah +Z menuju Front-Facing Chase Camera!)
 // ----------------------------------------------------------------------------
 class PlayerController {
     constructor(scene, audio) {
         this.scene = scene;
         this.audio = audio;
         this.lanes = [-3.2, 0, 3.2];
-        this.currentLane = 1; // Tengah
+        this.currentLane = 1;
         this.x = 0;
         this.y = 0;
         this.z = 0;
         this.vy = 0;
-        this.speed = 22;
+        this.vxImpulse = 0;
+        this.speed = 21;
         this.gravityScale = 1.0;
 
         this.isGrounded = true;
+        this.slideTimer = 0;
         this.dashTimer = 0;
         this.dashCooldown = 0;
-        this.spinTimer = 0;
-        this.stunTimer = 0;
+
+        // Sistem Reaksi Tabrakan Komedi
+        this.reactionType = 'NONE'; // NONE, KNOCKBACK, ROLL, DRAG, LAUNCH, FALL_HOLE, SLIP, LIMP
+        this.reactionTimer = 0;
         this.stepTimer = 0;
 
         this.isGiant = false;
@@ -1090,11 +1394,10 @@ class PlayerController {
 
     applyVisualStates() {
         if (!this.rig) return;
-        const mult = this.isGiant ? 2.1 : 1.0;
+        const mult = this.isGiant ? 2.0 : 1.0;
         const s = this.rig.baseScale * mult;
         this.rig.mesh.scale.set(s, s, s);
 
-        // Toggle mode bola semangka vs manusia
         this.rig.torso.visible = !this.isWatermelon;
         this.rig.headGroup.visible = !this.isWatermelon;
         this.rig.leftLeg.visible = !this.isWatermelon;
@@ -1110,23 +1413,26 @@ class PlayerController {
         this.y = 0;
         this.z = 0;
         this.vy = 0;
-        this.speed = 22;
+        this.vxImpulse = 0;
         this.gravityScale = 1.0;
         this.isGrounded = true;
+        this.slideTimer = 0;
         this.dashTimer = 0;
         this.dashCooldown = 0;
-        this.spinTimer = 0;
-        this.stunTimer = 0;
+        this.reactionType = 'NONE';
+        this.reactionTimer = 0;
         this.isGiant = false;
         this.isWatermelon = false;
         this.applyVisualStates();
         if (this.rig) {
-            this.rig.mesh.rotation.set(0, Math.PI, 0);
+            this.rig.mesh.rotation.set(0, 0, 0);
             this.rig.mesh.position.set(0, 0, 0);
         }
     }
 
+    // Dalam Front-Facing Camera (menghadap -Z ke arah pemain), Kiri layar adalah -X dan Kanan layar adalah +X!
     moveLeft() {
+        if (this.reactionType === 'FALL_HOLE') return;
         if (this.currentLane > 0) {
             this.currentLane--;
             this.audio.playStep();
@@ -1134,6 +1440,7 @@ class PlayerController {
     }
 
     moveRight() {
+        if (this.reactionType === 'FALL_HOLE') return;
         if (this.currentLane < 2) {
             this.currentLane++;
             this.audio.playStep();
@@ -1141,121 +1448,187 @@ class PlayerController {
     }
 
     jump() {
-        if (this.isGrounded) {
-            this.vy = 16.5;
+        if (this.isGrounded && this.reactionType !== 'FALL_HOLE') {
+            const jMult = this.rig ? this.rig.data.jumpMult : 1.0;
+            this.vy = 16.5 * jMult;
             this.isGrounded = false;
+            this.slideTimer = 0;
             this.audio.playJump();
         }
     }
 
-    bounceUp(force = 22) {
+    slide() {
+        if (this.reactionType === 'FALL_HOLE') return;
+        if (!this.isGrounded) {
+            this.vy = -24; // Quick drop ke tanah lalu slide
+        }
+        this.slideTimer = 0.65;
+        this.audio.playSlide();
+    }
+
+    bounceUp(force = 21) {
         this.vy = force;
         this.isGrounded = false;
-        this.spinTimer = 0.8;
+        this.reactionType = 'LAUNCH';
+        this.reactionTimer = 0.75;
         this.audio.playBounce();
     }
 
     dash() {
         if (this.dashCooldown <= 0) {
-            this.dashTimer = 0.45;
-            this.dashCooldown = 2.0;
-            this.spinTimer = 0.45;
+            const cd = this.rig ? this.rig.data.dashCd : 1.9;
+            this.dashTimer = 0.48;
+            this.dashCooldown = cd;
+            this.slideTimer = 0;
             this.audio.playDash();
         }
     }
 
-    hitObstacle() {
+    /**
+     * Memicu reaksi tabrakan komedi yang berbeda sesuai jenis rintangan
+     */
+    triggerCollisionReaction(type, pushX = 0) {
         if (this.isGiant || this.dashTimer > 0) {
-            // Jika raksasa atau sedang dash, rintangan hancur terpental!
             this.audio.playBounce();
-            return false; // Tidak terkena stun
+            return false; // Kebal saat dash atau raksasa!
         }
-        this.stunTimer = 0.65;
-        this.spinTimer = 0.65;
-        this.vy = 11;
-        this.isGrounded = false;
+        // Skill khusus karakter Roti & Ember mengurangi durasi stun
+        const resist = (this.charId === 'bread' || this.charId === 'bucket') ? 0.7 : 1.0;
+        this.reactionType = type;
+        this.reactionTimer = 0.75 * resist;
+        this.vxImpulse = pushX;
+
+        if (type === 'KNOCKBACK') {
+            this.vy = 11;
+            this.isGrounded = false;
+        } else if (type === 'ROLL') {
+            this.vy = 13;
+            this.isGrounded = false;
+        } else if (type === 'LAUNCH') {
+            this.vy = 19;
+            this.isGrounded = false;
+        } else if (type === 'FALL_HOLE') {
+            this.vy = -12;
+            this.isGrounded = false;
+        } else if (type === 'SLIP') {
+            this.vy = 9;
+            this.isGrounded = false;
+        } else if (type === 'LIMP') {
+            this.vy = 7;
+            this.isGrounded = false;
+        }
         this.audio.playHit();
         return true;
     }
 
     update(dt, eventDirector) {
-        // Cooldowns
         if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
         if (this.dashTimer > 0) this.dashTimer = Math.max(0, this.dashTimer - dt);
-        if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
-        if (this.spinTimer > 0) this.spinTimer = Math.max(0, this.spinTimer - dt);
+        if (this.slideTimer > 0) this.slideTimer = Math.max(0, this.slideTimer - dt);
+        if (this.reactionTimer > 0) {
+            this.reactionTimer = Math.max(0, this.reactionTimer - dt);
+            if (this.reactionTimer === 0) {
+                this.reactionType = 'NONE';
+                this.vxImpulse = 0;
+                if (this.y < 0) this.y = 0;
+            }
+        }
 
-        // Kecepatan maju
-        let currentSpeed = this.speed + eventDirector.chaosLevel * 0.7;
+        // Kecepatan maju menuju kamera (+Z)
+        const charSpd = this.rig ? this.rig.data.speedMult : 1.0;
+        let currentSpeed = (this.speed + eventDirector.chaosLevel * 0.65) * charSpd;
         if (this.dashTimer > 0) currentSpeed *= 1.65;
-        if (this.stunTimer > 0) currentSpeed *= 0.45;
+        if (this.reactionTimer > 0) currentSpeed *= 0.42;
         if (eventDirector.hasEvent('swimming_pool')) currentSpeed *= 0.85;
 
-        this.z -= currentSpeed * dt;
+        this.z += currentSpeed * dt;
 
-        // Perpindahan jalur mulus
+        // Perpindahan jalur + dorongan samping (conveyor/benturan)
         const targetX = this.lanes[this.currentLane];
-        this.x += (targetX - this.x) * Math.min(1, dt * 14);
+        this.x += (targetX - this.x) * Math.min(1, dt * 14) + this.vxImpulse * dt;
+        this.vxImpulse *= 0.88;
 
-        // Fisika Vertikal & Gravitasi
+        // Fisika Vertikal
         const gravity = 42 * this.gravityScale;
         this.vy -= gravity * dt;
         this.y += this.vy * dt;
 
-        if (this.y <= 0) {
+        if (this.reactionType === 'FALL_HOLE') {
+            // Jatuh sebentar lalu otomatis melompat keluar dari lubang agar permainan berlanjut!
+            if (this.y < -2.4) {
+                this.y = -2.4;
+                this.vy = 16;
+                this.reactionType = 'NONE';
+            }
+        } else if (this.y <= 0) {
             this.y = 0;
             this.vy = 0;
             this.isGrounded = true;
 
-            // Jika jalan berubah jadi trampolin, otomatis memantul terus!
             if (eventDirector.hasEvent('trampoline_road')) {
                 this.bounceUp(20);
             }
         }
 
-        // Animasi Karakter
+        // Animasi Karakter Menghadap +Z (Ke arah Front-Facing Camera)
         if (this.rig) {
             const m = this.rig.mesh;
             m.position.set(this.x, this.y, this.z);
+            m.rotation.y = 0; // Menghadap kamera!
 
-            // Orientasi menghadap ke depan (-Z)
-            m.rotation.y = Math.PI;
+            const baseS = this.rig.baseScale * (this.isGiant ? 2.0 : 1.0);
 
             if (this.isWatermelon) {
-                // Semangka menggelinding cepat!
-                this.rig.fullMelon.rotation.x -= currentSpeed * dt * 0.8;
-            } else if (this.spinTimer > 0) {
-                // Berputar konyol di udara saat terpental/dash
+                this.rig.fullMelon.rotation.x += currentSpeed * dt * 0.85;
+            } else if (this.reactionType === 'ROLL' || this.reactionType === 'LAUNCH' || this.dashTimer > 0) {
                 m.rotation.x += dt * 16;
+                m.scale.set(baseS * 0.92, baseS * 1.12, baseS * 0.92);
+            } else if (this.reactionType === 'SLIP') {
+                m.rotation.x = -1.25; // Kaki terangkat ke atas saat terpeleset!
+                m.rotation.z = Math.sin(this.reactionTimer * 20) * 0.3;
+            } else if (this.reactionType === 'LIMP' || this.reactionType === 'KNOCKBACK') {
+                m.rotation.x = -0.65;
+                m.rotation.z = Math.sin(this.reactionTimer * 25) * 0.45;
+                this.rig.headGroup.rotation.z = Math.cos(this.reactionTimer * 30) * 0.5;
+            } else if (this.slideTimer > 0) {
+                // Animasi meluncur (Slide) melewati rintangan tinggi
+                m.rotation.x = -1.15;
+                m.position.y = 0.45;
+                m.scale.set(baseS * 1.12, baseS * 0.78, baseS * 1.12);
             } else {
                 m.rotation.x = 0;
-                if (this.isGrounded) {
-                    const runT = Math.abs(this.z) * 0.65;
-                    this.rig.leftLeg.rotation.x = Math.sin(runT) * 0.9;
-                    this.rig.rightLeg.rotation.x = -Math.sin(runT) * 0.9;
-                    this.rig.leftArm.rotation.x = -Math.sin(runT) * 0.9;
-                    this.rig.rightArm.rotation.x = Math.sin(runT) * 0.9;
-                    this.rig.torso.rotation.z = Math.cos(runT) * 0.1;
-                    this.rig.headGroup.rotation.z = -Math.cos(runT) * 0.15;
+                m.rotation.z = 0;
+                m.scale.set(baseS, baseS, baseS);
 
-                    // Efek berenang jika lantai jadi kolam
+                if (this.isGrounded) {
+                    const runT = this.z * 0.65;
+                    this.rig.leftLeg.rotation.x = Math.sin(runT) * 0.95;
+                    this.rig.rightLeg.rotation.x = -Math.sin(runT) * 0.95;
+                    this.rig.leftArm.rotation.x = -Math.sin(runT) * 0.95;
+                    this.rig.rightArm.rotation.x = Math.sin(runT) * 0.95;
+                    this.rig.torso.rotation.z = Math.cos(runT) * 0.12;
+                    this.rig.headGroup.rotation.z = -Math.cos(runT) * 0.14;
+
+                    // Squash & stretch ringan saat berlari
+                    const bounce = Math.abs(Math.sin(runT)) * 0.06;
+                    m.scale.set(baseS * (1 + bounce), baseS * (1 - bounce), baseS);
+
                     if (eventDirector.hasEvent('swimming_pool')) {
-                        m.rotation.x = -0.8;
-                        this.rig.mesh.position.y = 0.4 + Math.sin(runT) * 0.15;
+                        m.rotation.x = 0.85;
+                        m.position.y = 0.42 + Math.sin(runT) * 0.14;
                     }
 
-                    // Suara langkah kaki
                     this.stepTimer += dt * (currentSpeed / 18);
                     if (this.stepTimer > 0.32) {
                         this.stepTimer = 0;
                         this.audio.playStep();
                     }
                 } else {
-                    // Pose melompat ekspresif
-                    this.rig.leftLeg.rotation.x = 0.6;
-                    this.rig.rightLeg.rotation.x = -0.5;
-                    this.rig.leftArm.rotation.x = 2.4;
-                    this.rig.rightArm.rotation.x = 2.4;
+                    // Pose melompat panik
+                    this.rig.leftLeg.rotation.x = 0.65;
+                    this.rig.rightLeg.rotation.x = -0.55;
+                    this.rig.leftArm.rotation.x = -2.4;
+                    this.rig.rightArm.rotation.x = -2.4;
                 }
             }
         }
@@ -1263,33 +1636,56 @@ class PlayerController {
 }
 
 // ----------------------------------------------------------------------------
-// 6. CAMERA CONTROLLER (Third-Person Dynamic 9:16 Framing)
+// 6. FRONT-FACING CHASE CAMERA CONTROLLER
+// (Berada di DEPAN pemain, menghadap pemain yang berlari menuju kamera!)
 // ----------------------------------------------------------------------------
-
 class CameraController {
     constructor(camera) {
         this.camera = camera;
         this.shakeTime = 0;
         this.shakeIntensity = 0;
+        this.mode = 'GAMEPLAY'; // MENU, GAMEPLAY, CUTSCENE, REPLAY
+        this.cutscenePos = new THREE.Vector3();
+        this.cutsceneLook = new THREE.Vector3();
     }
 
-    shake(intensity = 0.3, duration = 0.35) {
+    shake(intensity = 0.28, duration = 0.3) {
         this.shakeIntensity = intensity;
         this.shakeTime = duration;
     }
 
-    update(dt, player, monster, isMenu) {
-        if (isMenu) {
-            const t = Date.now() * 0.0015;
-            this.camera.position.set(Math.sin(t) * 3.8, 2.6, player.z - 4.8);
+    setCutsceneShot(pos, lookAt) {
+        this.mode = 'CUTSCENE';
+        this.cutscenePos.copy(pos);
+        this.cutsceneLook.copy(lookAt);
+    }
+
+    update(dt, player, monster, state) {
+        if (state === 'MENU') {
+            const t = Date.now() * 0.0014;
+            this.camera.position.set(Math.sin(t) * 3.6, 2.5, player.z + 4.8);
             this.camera.lookAt(player.x, 1.5, player.z);
             return;
         }
 
-        // Kamera gameplay: tinggi, jauh, dan melihat ke depan
-        const targetX = player.x * 0.65;
-        const targetY = 12.0 + player.y * 0.35 + (player.isGiant ? 2.2 : 0);
-        const targetZ = player.z - 20.0;
+        if (this.mode === 'CUTSCENE') {
+            this.camera.position.lerp(this.cutscenePos, Math.min(1, dt * 10));
+            if (this.shakeTime > 0) {
+                this.shakeTime -= dt;
+                this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
+                this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
+            }
+            this.camera.lookAt(this.cutsceneLook);
+            return;
+        }
+
+        // FRONT-FACING CHASE CAMERA:
+        // Kamera berada di Z = player.z + 10.5 (di DEPAN pemain yang berlari ke +Z)
+        // Menghadap ke arah -Z sehingga pemain terlihat jelas di bawah & monster mengejar dari atas!
+        const dangerZoom = monster.distanceBehind < 4.5 ? (4.5 - monster.distanceBehind) * 0.55 : 0;
+        const targetX = player.x * 0.55;
+        const targetY = 5.6 + player.y * 0.35 + dangerZoom + (player.isGiant ? 1.8 : 0);
+        const targetZ = player.z + 10.6 + dangerZoom * 1.2;
 
         this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 8);
         this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 6);
@@ -1301,140 +1697,412 @@ class CameraController {
             this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
         }
 
-        this.camera.lookAt(player.x * 0.5, 1.5 + player.y * 0.25, player.z + 14.0);
+        // Titik pandang sedikit di belakang pemain agar tubuh pemain & monster terlihat seimbang
+        this.camera.lookAt(player.x * 0.45, 1.8 + player.y * 0.25, player.z - 2.6);
     }
 }
 
+// ----------------------------------------------------------------------------
+// 7. CINEMATIC COMEDY ENDING & AUTO REPLAY SYSTEM
+// ----------------------------------------------------------------------------
+class CinematicSequenceManager {
+    constructor(game) {
+        this.game = game;
+        this.active = false;
+        this.timer = 0;
+        this.duration = 4.6;
+        this.monsterType = 'fridge';
+        this.burpPlayed = false;
+        this.slamPlayed = false;
+    }
+
+    start(monsterType) {
+        this.active = true;
+        this.timer = 0;
+        this.monsterType = monsterType;
+        this.burpPlayed = false;
+        this.slamPlayed = false;
+        this.game.timeScale = 1.0;
+
+        // Tampilkan letterbox sinematik
+        document.getElementById('hud-layer').classList.add('hidden');
+        const bars = document.getElementById('cinematic-bars');
+        bars.classList.remove('hidden');
+        document.getElementById('cinematic-label').textContent = '🎬 TANGKAPAN DRAMATIS';
+        document.getElementById('cinematic-tag').textContent = 'CUTSCENE';
+    }
+
+    stop() {
+        this.active = false;
+        this.game.timeScale = 1.0;
+        this.game.cameraCtrl.mode = 'GAMEPLAY';
+        document.getElementById('cinematic-bars').classList.add('hidden');
+    }
+
+    update(dt) {
+        if (!this.active) return false;
+        this.timer += dt;
+
+        const p = this.game.player;
+        const m = this.game.monster;
+        const cam = this.game.cameraCtrl;
+        const caption = document.getElementById('cinematic-caption');
+
+        const pz = p.z;
+        const px = p.x;
+
+        if (this.monsterType === 'burger') {
+            // CUTSCENE KHUSUS BURGER RAKSASA (Multi-Shot)
+            if (this.timer < 0.8) {
+                // Shot 1-2: Burger melompat & bun terbuka lebar
+                caption.textContent = '🍔 BURGER RAKSASA MENGANGA!';
+                m.group.position.set(px, Math.abs(Math.sin(this.timer * 12)) * 1.2, pz - 2.4);
+                m.doorPivot.rotation.x = -0.85;
+                cam.setCutsceneShot(new THREE.Vector3(px + 2.8, 2.2, pz + 3.8), new THREE.Vector3(px, 1.8, pz - 1.5));
+            } else if (this.timer < 1.9) {
+                // Shot 3-5: Pemain terlempar ke mulut burger + Slow-Motion 0.4s
+                caption.textContent = '😱 TIDAK! AKU JADI ISIAN KEJU!';
+                const prog = (this.timer - 0.8) / 1.1;
+                this.game.timeScale = prog > 0.55 ? 0.35 : 1.0;
+                p.rig.mesh.position.set(px, 1.2 + Math.sin(prog * Math.PI) * 2.2, pz - prog * 2.3);
+                p.rig.mesh.rotation.x += dt * 14;
+                cam.setCutsceneShot(new THREE.Vector3(px - 2.6, 3.2, pz + 2.6), new THREE.Vector3(px, 1.8, pz - 2.0));
+            } else if (this.timer < 3.0) {
+                // Shot 6-7: Mulut menutup, mengunyah squash-stretch & GULP!
+                this.game.timeScale = 1.0;
+                caption.textContent = '😋 NYAM NYAM... GULP!!';
+                p.rig.mesh.visible = false;
+                m.doorPivot.rotation.x = Math.abs(Math.sin(this.timer * 24)) * -0.25;
+                const squash = 1 + Math.sin(this.timer * 22) * 0.16;
+                m.bodyGroup.scale.set(squash, 2 - squash, squash);
+                if (!this.slamPlayed) {
+                    this.slamPlayed = true;
+                    this.game.audio.playSlam();
+                    cam.shake(0.65, 0.45);
+                }
+                cam.setCutsceneShot(new THREE.Vector3(px, 2.4, pz + 3.4), new THREE.Vector3(px, 2.0, pz - 2.4));
+            } else {
+                // Shot 8-10: Mengelus perut, bersendawa, tahan 1.5 detik
+                caption.textContent = '💨 *BUUUUURP!* ENAK SEKALI!';
+                m.bodyGroup.scale.set(1.12, 0.94, 1.12);
+                m.doorPivot.rotation.x = 0;
+                if (!this.burpPlayed) {
+                    this.burpPlayed = true;
+                    this.game.audio.playBurp();
+                }
+                cam.setCutsceneShot(new THREE.Vector3(px + 1.5, 2.8, pz + 4.2), new THREE.Vector3(px, 2.1, pz - 2.4));
+            }
+        } else {
+            // CUTSCENE KHUSUS KULKAS BERKAKI (Multi-Shot Sinematik)
+            if (this.timer < 0.75) {
+                // Shot 1-2: Kulkas berhenti mendadak skid + Low angle raksasa
+                caption.textContent = '🛑 *SKIIIIID!* KULKAS BERHENTI MENDADAK!';
+                m.group.position.set(px, 0, pz - 2.5);
+                m.bodyGroup.rotation.x = -0.22;
+                if (!this.slamPlayed) {
+                    this.slamPlayed = true;
+                    cam.shake(0.45, 0.35);
+                }
+                cam.setCutsceneShot(new THREE.Vector3(px + 2.4, 1.1, pz + 3.5), new THREE.Vector3(px, 2.6, pz - 2.2));
+            } else if (this.timer < 1.5) {
+                // Shot 3-5: Mata menyala jahat, pintu terbuka perlahan, uap dingin & lampu menyala
+                caption.textContent = '😈 PINTU FREEZER TERBUKA... DINGIN!';
+                m.bodyGroup.rotation.x = 0.18;
+                if (m.eyeMat) m.eyeMat.emissive.setHex(0xef4444);
+                if (m.interiorLight) m.interiorLight.intensity = 2.5;
+                if (m.doorPivot) m.doorPivot.rotation.y = -1.45;
+                if (Math.random() < 0.4) {
+                    this.game.spawnParticles(px, 2.2, pz - 1.6, 0xe0f2fe, 2);
+                }
+                cam.setCutsceneShot(new THREE.Vector3(px - 2.5, 2.6, pz + 2.8), new THREE.Vector3(px, 2.4, pz - 2.2));
+            } else if (this.timer < 2.6) {
+                // Shot 6-8: Pemain merangkak kabur lalu tersedot masuk + Slow-Mo 0.4s di klimaks
+                caption.textContent = '🥶 TOLONG! JANGAN JADIKAN AKU ES BATU!';
+                const prog = (this.timer - 1.5) / 1.1;
+                this.game.timeScale = prog > 0.6 ? 0.35 : 1.0;
+                p.rig.mesh.position.set(px, 0.5 + Math.sin(prog * Math.PI) * 1.4, pz - prog * 2.2);
+                p.rig.mesh.rotation.x = -1.2;
+                p.rig.mesh.rotation.z = Math.sin(this.timer * 30) * 0.35;
+                cam.setCutsceneShot(new THREE.Vector3(px + 2.1, 2.1, pz + 2.2), new THREE.Vector3(px, 1.8, pz - 2.2));
+            } else if (this.timer < 3.4) {
+                // Shot 9: Pintu SLAM keras, kilatan putih, camera shake!
+                this.game.timeScale = 1.0;
+                caption.textContent = '💥 *BLAAAAM!!* PINTU TERKUNCI RAPAT!';
+                p.rig.mesh.visible = false;
+                if (m.doorPivot) m.doorPivot.rotation.y = 0;
+                if (!this.burpPlayed) {
+                    this.burpPlayed = true;
+                    this.game.audio.playSlam();
+                    cam.shake(0.75, 0.5);
+                    this.game.flashScreen();
+                }
+                cam.setCutsceneShot(new THREE.Vector3(px, 2.5, pz + 3.6), new THREE.Vector3(px, 2.3, pz - 2.5));
+            } else {
+                // Shot 10-11: Kulkas bersendawa, lampu mati, tahan layar sebelum tombol muncul
+                caption.textContent = '🧊 *BUUURP!* KULKAS KENYANG!';
+                if (m.interiorLight) m.interiorLight.intensity = 0;
+                if (m.eyeMat) m.eyeMat.emissive.setHex(0x000000);
+                const squash = 1 + Math.sin((this.timer - 3.4) * 14) * 0.08;
+                m.bodyGroup.scale.set(squash, 2 - squash, squash);
+                cam.setCutsceneShot(new THREE.Vector3(px - 1.6, 2.8, pz + 4.4), new THREE.Vector3(px, 2.3, pz - 2.5));
+            }
+        }
+
+        if (this.timer >= this.duration) {
+            this.stop();
+            p.rig.mesh.visible = true;
+            return true; // Cutscene selesai!
+        }
+        return false;
+    }
+}
+
+class AutoReplaySystem {
+    constructor(game) {
+        this.game = game;
+        this.buffer = [];
+        this.maxFrames = 180; // ~3 detik terakhir pada 60fps
+        this.isPlaying = false;
+        this.playbackIndex = 0;
+        this.playbackTimer = 0;
+        this.lastHighlightLabel = 'MOMEN PALING ABSURD';
+    }
+
+    reset() {
+        this.buffer = [];
+        this.isPlaying = false;
+        this.playbackIndex = 0;
+    }
+
+    markHighlight(label) {
+        this.lastHighlightLabel = label;
+    }
+
+    recordFrame(player, monster) {
+        if (this.isPlaying) return;
+        this.buffer.push({
+            px: player.x,
+            py: player.y,
+            pz: player.z,
+            prx: player.rig ? player.rig.mesh.rotation.x : 0,
+            prz: player.rig ? player.rig.mesh.rotation.z : 0,
+            mx: monster.x,
+            my: monster.y,
+            mz: monster.group.position.z,
+            mrx: monster.bodyGroup.rotation.x,
+            mrz: monster.bodyGroup.rotation.z
+        });
+        if (this.buffer.length > this.maxFrames) {
+            this.buffer.shift();
+        }
+    }
+
+    startReplay() {
+        if (this.buffer.length < 15) return false;
+        this.isPlaying = true;
+        this.playbackIndex = 0;
+        this.playbackTimer = 0;
+
+        document.getElementById('gameover-screen').classList.add('hidden');
+        document.getElementById('hud-layer').classList.add('hidden');
+        document.getElementById('cinematic-bars').classList.remove('hidden');
+        document.getElementById('cinematic-label').textContent = '⏪ AUTO REPLAY 3D';
+        document.getElementById('cinematic-tag').textContent = 'REPLAY ●';
+        document.getElementById('cinematic-caption').textContent = this.lastHighlightLabel;
+        return true;
+    }
+
+    update(dt) {
+        if (!this.isPlaying) return false;
+        this.playbackTimer += dt;
+        // Putar dengan efek sedikit slow-motion dramatis (0.75x kecepatan)
+        if (this.playbackTimer >= 0.022) {
+            this.playbackTimer = 0;
+            this.playbackIndex++;
+        }
+
+        if (this.playbackIndex >= this.buffer.length) {
+            this.isPlaying = false;
+            document.getElementById('cinematic-bars').classList.add('hidden');
+            this.game.cameraCtrl.mode = 'GAMEPLAY';
+            return true; // Selesai replay
+        }
+
+        const f = this.buffer[this.playbackIndex];
+        const p = this.game.player;
+        const m = this.game.monster;
+
+        if (p.rig) {
+            p.rig.mesh.visible = true;
+            p.rig.mesh.position.set(f.px, f.py, f.pz);
+            p.rig.mesh.rotation.set(f.prx, 0, f.prz);
+        }
+        m.group.position.set(f.mx, f.my, f.mz);
+        m.bodyGroup.rotation.set(f.mrx, 0, f.mrz);
+
+        // Sudut kamera replay dari samping dramatis
+        const angle = (this.playbackIndex / this.buffer.length) * 0.9 - 0.45;
+        this.game.cameraCtrl.setCutsceneShot(
+            new THREE.Vector3(f.px + Math.sin(angle) * 5.8, f.py + 3.4, f.pz + 6.5),
+            new THREE.Vector3(f.px, f.py + 1.5, f.pz - 1.5)
+        );
+        return false;
+    }
+}
 
 // ----------------------------------------------------------------------------
-// 7. MAIN GAME ENGINE (Inti Dunia 3D, Rintangan, Partikel, & Game Loop)
+// 8. MAIN GAME ENGINE (11 Rintangan Berbahaya, Arena Dinamis, & Hub Interface)
 // ----------------------------------------------------------------------------
 class DuniaErrorEngine {
     constructor() {
         this.container = null;
-        this.state = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+        this.options = {};
+        this.state = 'MENU'; // MENU, PLAYING, PAUSED, CUTSCENE, REPLAY, GAMEOVER
         this.maxDuration = 35;
         this.elapsedTime = 0;
+        this.distanceRun = 0;
         this.autoBot = false;
+        this.timeScale = 1.0;
         this.animFrameId = null;
         this.lastTime = 0;
+        this.currentArenaRoadColor = 0x334155;
 
         this.audio = new AudioManager();
         this.obstacles = [];
         this.particles = [];
         this.sceneryChunks = [];
         this.specialProps = [];
+        this.boundListeners = [];
 
         this.selectedCharIndex = 0;
+        this.monsterTypes = ['fridge', 'burger', 'vacuum'];
+        this.selectedMonsterIndex = 0;
     }
 
     init(container, options = {}) {
-        this.container = container;
+        // Bersihkan instance lama jika dipanggil ulang oleh Hub
+        this.destroy();
+
+        this.container = container || document.getElementById('canvas-container');
+        this.options = options;
         if (options.duration) this.maxDuration = options.duration;
 
-        // Setup Three.js Scene
+        // Scene & Pencahayaan Stylized Cartoon
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x38bdf8);
-        this.scene.fog = new THREE.Fog(0x38bdf8, 35, 150);
+        this.scene.background = new THREE.Color(0x60a5fa);
+        this.scene.fog = new THREE.Fog(0x60a5fa, 38, 105);
 
-        // Setup Camera (FOV optimal untuk portrait 9:16)
-        const w = container.clientWidth || 360;
-        const h = container.clientHeight || 640;
-        this.camera = new THREE.PerspectiveCamera(80, w / h, 0.1, 185);
+        const w = this.container.clientWidth || 360;
+        const h = this.container.clientHeight || 640;
+        this.camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 140);
         this.cameraCtrl = new CameraController(this.camera);
 
-        // Setup Renderer (Dioptimalkan untuk Android kelas menengah)
         this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         this.renderer.setSize(w, h);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.BasicShadowMap;
-        container.appendChild(this.renderer.domElement);
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+        this.container.appendChild(this.renderer.domElement);
 
-        // Pencahayaan Cerah Kartun
-        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf472b6, 0.95);
+        // Pencahayaan Lembut & Meyakinkan
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf472b6, 0.85);
         this.scene.add(hemiLight);
 
-        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
-        dirLight.position.set(15, 30, 15);
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+        dirLight.position.set(14, 28, 18);
         dirLight.castShadow = true;
         dirLight.shadow.mapSize.width = 512;
         dirLight.shadow.mapSize.height = 512;
+        dirLight.shadow.bias = -0.001;
         this.scene.add(dirLight);
 
-        // Bangun Dunia 3D & Entitas
+        // Bangun Dunia, Entitas, Event Director, Cutscene & Replay
         this.buildWorld();
         this.player = new PlayerController(this.scene, this.audio);
         this.monster = new MonsterAI(this.scene, this.audio);
         this.eventDirector = new AbsurdEventDirector(this);
+        this.cutsceneMgr = new CinematicSequenceManager(this);
+        this.replaySys = new AutoReplaySystem(this);
 
-        // Bola Mata Raksasa (Tersembunyi sampai event aktif)
-        this.buildGiantEyeball();
-
-        // Inisialisasi UI & Kontrol
         this.setupUI();
         this.setupInputs();
 
-        window.addEventListener('resize', () => this.onResize());
+        const resizeHandler = () => this.onResize();
+        window.addEventListener('resize', resizeHandler);
+        this.boundListeners.push({ target: window, type: 'resize', fn: resizeHandler });
 
-        // Mulai loop rendering
+        if (typeof this.options.onReady === 'function') {
+            this.options.onReady();
+        }
+
         this.lastTime = performance.now();
         this.loop(this.lastTime);
     }
 
     buildWorld() {
-        // Jalan Utama Infinite (Bergerak mengikuti Z pemain)
-        this.roadMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
-        this.roadMesh = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.6, 260), this.roadMat);
-        this.roadMesh.position.set(0, -0.3, -100);
+        // Jalan Aspal Stylized dengan Trotoar & Marka Jalan
+        this.roadMat = StylizedGeo.mat(0x334155, 'rubber');
+        this.roadMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(11.4, 0.6, 280, 0.12, 3), this.roadMat);
+        this.roadMesh.position.set(0, -0.3, 80);
         this.roadMesh.receiveShadow = true;
         this.scene.add(this.roadMesh);
 
+        // Trotoar Kiri & Kanan
+        const curbMat = StylizedGeo.mat(0xe2e8f0, 'plastic');
+        this.curbL = new THREE.Mesh(StylizedGeo.createRoundedBox(1.1, 0.8, 280, 0.15, 2), curbMat);
+        this.curbL.position.set(-6.1, -0.2, 80);
+        this.curbR = this.curbL.clone();
+        this.curbR.position.set(6.1, -0.2, 80);
+        this.scene.add(this.curbL, this.curbR);
+
         // Garis Pembatas 3 Jalur
-        const lineMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-        this.lineLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.65, 260), lineMat);
-        this.lineLeft.position.set(-1.6, -0.28, -100);
-        this.lineRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.65, 260), lineMat);
-        this.lineRight.position.set(1.6, -0.28, -100);
+        const lineMat = StylizedGeo.mat(0xfef08a, 'plastic');
+        this.lineLeft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 280), lineMat);
+        this.lineLeft.position.set(-1.6, -0.28, 80);
+        this.lineRight = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 280), lineMat);
+        this.lineRight.position.set(1.6, -0.28, 80);
         this.scene.add(this.lineLeft, this.lineRight);
 
-        // Padang Rumput Warna-warni
-        const grassMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
-        this.grassMesh = new THREE.Mesh(new THREE.BoxGeometry(140, 0.5, 260), grassMat);
-        this.grassMesh.position.set(0, -0.35, -100);
+        // Tanah Padang Rumput Kartun
+        this.grassMat = StylizedGeo.mat(0x4ade80, 'cloth');
+        this.grassMesh = new THREE.Mesh(new THREE.BoxGeometry(150, 0.5, 280), this.grassMat);
+        this.grassMesh.position.set(0, -0.36, 80);
         this.scene.add(this.grassMesh);
 
-        // Dekorasi Dunia Error (Rumah Miring, Pohon Donat, Donat Raksasa di Langit)
-        const palette = [0xf43f5e, 0xa855f7, 0xf59e0b, 0x06b6d4, 0xec4899];
+        // Bangunan Stylized Cartoon & Pohon Organik (Bukan kotak polos!)
+        const houseColors = [0xf43f5e, 0x8b5cf6, 0xf59e0b, 0x06b6d4, 0xec4899];
         for (let i = 0; i < 24; i++) {
             const side = i % 2 === 0 ? -1 : 1;
-            const zPos = -i * 11;
+            const zPos = i * 11.5 - 20;
             const propGroup = new THREE.Group();
-            propGroup.position.set(side * (9 + Math.random() * 6), 0, zPos);
+            propGroup.position.set(side * (9.5 + (i % 3) * 2.2), 0, zPos);
 
-            if (i % 3 === 0) {
-                // Rumah Aneh Miring
-                const color = palette[i % palette.length];
-                const house = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3.5, 3.5), new THREE.MeshLambertMaterial({ color }));
-                house.position.y = 1.75;
-                house.rotation.z = side * 0.18;
-                const roof = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2.2, 4), new THREE.MeshLambertMaterial({ color: 0xfef08a }));
+            if (i % 2 === 0) {
+                // Rumah Kartun Melengkung dengan Cerobong Asap & Jendela
+                const c = houseColors[i % houseColors.length];
+                const body = new THREE.Mesh(StylizedGeo.createOrganicTorso(3.4, 3.9, 3.6, 3.6), StylizedGeo.mat(c, 'cloth'));
+                body.position.y = 1.8;
+                body.rotation.z = side * 0.08;
+                const roof = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.2, 2.9, 2.2), StylizedGeo.mat(0xfef08a, 'wood'));
                 roof.position.y = 4.5;
-                roof.rotation.y = Math.PI / 4;
-                propGroup.add(house, roof);
-            } else if (i % 3 === 1) {
-                // Pohon Lolipop / Es Krim
-                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 3), new THREE.MeshLambertMaterial({ color: 0x92400e }));
-                trunk.position.y = 1.5;
-                const top = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 10), new THREE.MeshLambertMaterial({ color: palette[(i + 1) % palette.length] }));
-                top.position.y = 3.8;
-                propGroup.add(trunk, top);
+                const win = new THREE.Mesh(StylizedGeo.createRoundedBox(1.1, 1.1, 0.2, 0.15, 3), StylizedGeo.mat(0x38bdf8, 'glass'));
+                win.position.set(0, 2.0, 1.78);
+                const door = new THREE.Mesh(StylizedGeo.createRoundedBox(1.0, 1.8, 0.2, 0.12, 3), StylizedGeo.mat(0x78350f, 'wood'));
+                door.position.set(-side * 0.8, 0.9, 1.78);
+                propGroup.add(body, roof, win, door);
             } else {
-                // Donat Raksasa Melayang di Pinggir Jalan
-                const donut = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.65, 8, 16), new THREE.MeshLambertMaterial({ color: 0xf472b6 }));
-                donut.position.y = 4.2;
-                donut.rotation.y = Math.random() * Math.PI;
-                propGroup.add(donut);
+                // Pohon Kartun Bertingkat dengan Batang Melengkung
+                const trunk = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.28, 0.48, 3.2), StylizedGeo.mat(0x78350f, 'wood'));
+                trunk.position.y = 1.6;
+                trunk.rotation.z = side * -0.12;
+                const crown1 = new THREE.Mesh(new THREE.SphereGeometry(1.65, 14, 12), StylizedGeo.mat(0x22c55e, 'cloth'));
+                crown1.scale.set(1.2, 0.85, 1.1);
+                crown1.position.set(0.2, 3.5, 0);
+                const crown2 = new THREE.Mesh(new THREE.SphereGeometry(1.25, 14, 12), StylizedGeo.mat(0x4ade80, 'cloth'));
+                crown2.position.set(-0.3, 4.4, 0.2);
+                propGroup.add(trunk, crown1, crown2);
             }
 
             this.scene.add(propGroup);
@@ -1442,76 +2110,198 @@ class DuniaErrorEngine {
         }
     }
 
-    buildGiantEyeball() {
-        const group = new THREE.Group();
-        const white = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-        const iris = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 12), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-        iris.position.z = 1.65;
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), new THREE.MeshLambertMaterial({ color: 0x000000 }));
-        pupil.position.z = 2.2;
-        group.add(white, iris, pupil);
-        group.visible = false;
-        this.scene.add(group);
-        this.eyeballMesh = group;
+    setArenaTheme(theme) {
+        if (theme === 'sunset') {
+            this.scene.background.setHex(0xfb7185);
+            this.scene.fog.color.setHex(0xfb7185);
+            this.currentArenaRoadColor = 0x1e1b4b;
+            this.grassMat.color.setHex(0xf59e0b);
+        } else if (theme === 'candy') {
+            this.scene.background.setHex(0xf472b6);
+            this.scene.fog.color.setHex(0xf472b6);
+            this.currentArenaRoadColor = 0x831843;
+            this.grassMat.color.setHex(0x67e8f9);
+        } else {
+            this.scene.background.setHex(0x60a5fa);
+            this.scene.fog.color.setHex(0x60a5fa);
+            this.currentArenaRoadColor = 0x334155;
+            this.grassMat.color.setHex(0x4ade80);
+        }
+        this.roadMat.color.setHex(this.currentArenaRoadColor);
     }
 
-    // Spawn Rintangan Jalanan Lucu
+    /**
+     * 11 JENIS RINTANGAN REALISTIS & BERBAHAYA DALAM STYLIZED CARTOON 3D
+     */
     spawnObstacle(zPos) {
         const lanes = [-3.2, 0, 3.2];
         const laneIdx = Math.floor(Math.random() * 3);
-        const types = ['toilet', 'cheese', 'cone', 'tv_stack'];
+        const types = [
+            'swing_hammer', 'rolling_ball', 'road_hole', 'vanish_floor',
+            'trap_door', 'moving_wall', 'laser_beam', 'conveyor',
+            'cartoon_car', 'fallen_tree', 'absurd_fish'
+        ];
         const type = types[Math.floor(Math.random() * types.length)];
 
         const group = new THREE.Group();
         group.position.set(lanes[laneIdx], 0, zPos);
 
-        let height = 1.3;
-        if (type === 'toilet') {
-            // Toilet Emas Aneh
-            const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1.3), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-            base.position.y = 0.45;
-            const tank = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 0.45), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
-            tank.position.set(0, 1.1, -0.4);
-            group.add(base, tank);
-            height = 1.5;
-        } else if (type === 'cheese') {
-            // Balok Keju Raksasa
-            const cheese = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.2, 1.4), new THREE.MeshLambertMaterial({ color: 0xfbbf24 }));
-            cheese.position.y = 0.6;
-            group.add(cheese);
-            height = 1.2;
-        } else if (type === 'cone') {
-            // Kerucut Lalu Lintas Raksasa
-            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.0, 10), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
-            cone.position.y = 1.0;
-            group.add(cone);
-            height = 1.8;
+        let height = 1.4;
+        let requireSlide = false;
+        let reaction = 'KNOCKBACK';
+        let extra = {};
+
+        if (type === 'swing_hammer') {
+            // 1. PALU RAKSASA BERAYUN (Tiang + Rantai + Kepala Palu Logam/Kayu)
+            const frame = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.18, 0.22, 5.2), StylizedGeo.mat(0x475569, 'metal'));
+            frame.position.set(1.5, 2.6, 0);
+            const pivot = new THREE.Group();
+            pivot.position.set(0, 4.8, 0);
+            const chain = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.08, 0.08, 3.2), StylizedGeo.mat(0x94a3b8, 'metal'));
+            chain.position.y = -1.6;
+            const head = new THREE.Mesh(StylizedGeo.createRoundedBox(2.2, 1.15, 1.15, 0.25, 4), StylizedGeo.mat(0xb45309, 'wood'));
+            head.position.y = -3.3;
+            const cap = new THREE.Mesh(StylizedGeo.createRoundedBox(2.35, 0.9, 0.9, 0.2, 3), StylizedGeo.mat(0x64748b, 'metal'));
+            cap.position.y = -3.3;
+            pivot.add(chain, head, cap);
+            group.add(frame, pivot);
+            extra.pivot = pivot;
+            reaction = 'LAUNCH';
+            height = 2.0;
+        } else if (type === 'rolling_ball') {
+            // 2. BOLA BATU RAKSASA BERGULIR DENGAN DURI KARET
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 16), StylizedGeo.mat(0x64748b, 'rubber'));
+            const band = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.12, 8, 18), StylizedGeo.mat(0xef4444, 'plastic'));
+            ball.add(band);
+            ball.position.y = 1.15;
+            group.add(ball);
+            extra.ball = ball;
+            reaction = 'ROLL';
+            height = 1.9;
+        } else if (type === 'road_hole') {
+            // 3. LUBANG JALAN BERBAHAYA
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.22, 8, 18), StylizedGeo.mat(0xfacc15, 'plastic'));
+            rim.rotation.x = Math.PI / 2;
+            rim.position.y = 0.08;
+            const pit = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.0, 0.15, 16), StylizedGeo.mat(0x090d16, 'rubber'));
+            pit.position.y = 0.05;
+            group.add(rim, pit);
+            reaction = 'FALL_HOLE';
+            height = 0.45;
+        } else if (type === 'vanish_floor') {
+            // 4. LANTAI KACA RETAK YANG MENGHILANG
+            const tile = new THREE.Mesh(StylizedGeo.createRoundedBox(2.5, 0.24, 2.8, 0.06, 3), StylizedGeo.mat(0x38bdf8, 'glass'));
+            tile.position.y = 0.14;
+            group.add(tile);
+            extra.tile = tile;
+            reaction = 'FALL_HOLE';
+            height = 0.45;
+        } else if (type === 'trap_door') {
+            // 5. PINTU JEBAKAN LOGAM ATAS (Harus Slide atau Pindah Jalur!)
+            const pL = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.16, 0.2, 3.6), StylizedGeo.mat(0x334155, 'metal'));
+            pL.position.set(-1.3, 1.8, 0);
+            const pR = pL.clone();
+            pR.position.set(1.3, 1.8, 0);
+            const gate = new THREE.Mesh(StylizedGeo.createRoundedBox(2.6, 1.6, 0.35, 0.1, 3), StylizedGeo.mat(0xef4444, 'metal'));
+            gate.position.y = 2.45;
+            group.add(pL, pR, gate);
+            extra.gate = gate;
+            requireSlide = true;
+            reaction = 'KNOCKBACK';
+        } else if (type === 'moving_wall') {
+            // 6. TEMBOK BATA BERGERAK MENYAMPING
+            const wall = new THREE.Mesh(StylizedGeo.createRoundedBox(2.5, 2.2, 0.85, 0.18, 4), StylizedGeo.mat(0xea580c, 'wood'));
+            wall.position.y = 1.1;
+            const stripe = new THREE.Mesh(StylizedGeo.createRoundedBox(2.55, 0.4, 0.9, 0.05, 2), StylizedGeo.mat(0xfef08a, 'plastic'));
+            stripe.position.y = 1.1;
+            group.add(wall, stripe);
+            extra.dir = Math.random() < 0.5 ? 1 : -1;
+            reaction = 'KNOCKBACK';
+            height = 2.0;
+        } else if (type === 'laser_beam') {
+            // 7. LASER MERAH ENERGI (Tinggi -> Slide, Rendah -> Lompat)
+            const isHigh = Math.random() < 0.5;
+            const eL = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.22, 0.26, 2.8), StylizedGeo.mat(0x1e293b, 'metal'));
+            eL.position.set(-1.35, 1.4, 0);
+            const eR = eL.clone();
+            eR.position.set(1.35, 1.4, 0);
+            const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.6, 10), StylizedGeo.mat(0xf43f5e, 'emissive'));
+            beam.rotation.z = Math.PI / 2;
+            beam.position.y = isHigh ? 1.85 : 0.65;
+            group.add(eL, eR, beam);
+            requireSlide = isHigh;
+            height = isHigh ? 2.2 : 0.95;
+            reaction = 'LIMP';
+        } else if (type === 'conveyor') {
+            // 8. CONVEYOR BELT KARET (Mendorong pemain ke samping)
+            const belt = new THREE.Mesh(StylizedGeo.createRoundedBox(2.7, 0.25, 3.0, 0.08, 3), StylizedGeo.mat(0x1e293b, 'rubber'));
+            belt.position.y = 0.12;
+            const arrow = new THREE.Mesh(StylizedGeo.createRoundedBox(1.4, 0.28, 0.6, 0.05, 2), StylizedGeo.mat(0xfacc15, 'plastic'));
+            arrow.position.y = 0.14;
+            group.add(belt, arrow);
+            extra.pushDir = Math.random() < 0.5 ? -18 : 18;
+            reaction = 'SLIP';
+            height = 0.4;
+        } else if (type === 'cartoon_car') {
+            // 9. MOBIL KARTUN MINI MELINTAS
+            const carBody = new THREE.Mesh(StylizedGeo.createRoundedBox(2.4, 1.05, 1.45, 0.28, 4), StylizedGeo.mat(0x3b82f6, 'metal'));
+            carBody.position.y = 0.72;
+            const cabin = new THREE.Mesh(StylizedGeo.createRoundedBox(1.3, 0.75, 1.25, 0.25, 4), StylizedGeo.mat(0xe0f2fe, 'glass'));
+            cabin.position.set(-0.1, 1.45, 0);
+            group.add(carBody, cabin);
+            extra.vx = (Math.random() < 0.5 ? 1 : -1) * 4.5;
+            reaction = 'LAUNCH';
+            height = 1.75;
+        } else if (type === 'fallen_tree') {
+            // 10. POHON BESAR TUMBANG MELINTANG JALUR
+            const log = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.55, 0.68, 3.2), StylizedGeo.mat(0x78350f, 'wood'));
+            log.rotation.z = Math.PI / 2;
+            log.position.y = 0.6;
+            const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), StylizedGeo.mat(0x22c55e, 'cloth'));
+            leaves.position.set(1.4, 0.85, 0);
+            group.add(log, leaves);
+            reaction = 'ROLL';
+            height = 1.15;
         } else {
-            // Tumpukan Koper Warna-warni
-            const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.8, 1.2), new THREE.MeshLambertMaterial({ color: 0xec4899 }));
-            b1.position.y = 0.4;
-            const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.7, 1.0), new THREE.MeshLambertMaterial({ color: 0x06b6d4 }));
-            b2.position.y = 1.15;
-            group.add(b1, b2);
-            height = 1.45;
+            // 11. OBJEK ABSURD: IKAN TERBANG RAKSASA MELAYANG
+            const fishBody = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.55, 0.15, 2.2), StylizedGeo.mat(0x06b6d4, 'plastic'));
+            fishBody.rotation.z = Math.PI / 2;
+            fishBody.position.y = 1.6;
+            const fin = new THREE.Mesh(StylizedGeo.createRoundedBox(0.5, 0.7, 0.15, 0.05, 2), StylizedGeo.mat(0xfacc15, 'plastic'));
+            fin.position.set(0, 2.1, 0);
+            group.add(fishBody, fin);
+            extra.fish = fishBody;
+            requireSlide = true;
+            reaction = 'SLIP';
         }
 
         this.scene.add(group);
-        this.obstacles.push({ mesh: group, lane: laneIdx, height, hit: false, vy: 0, vx: 0 });
+        this.obstacles.push({
+            mesh: group,
+            type,
+            lane: laneIdx,
+            height,
+            requireSlide,
+            reaction,
+            extra,
+            hit: false,
+            vy: 0,
+            vx: 0
+        });
     }
 
     // Event Spawners Khusus
     spawnGiantDuck() {
         const duck = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 2.4), new THREE.MeshLambertMaterial({ color: 0xfef08a }));
-        body.position.y = 1.1;
-        const head = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshLambertMaterial({ color: 0xfef08a }));
-        head.position.set(1.2, 2.5, 0);
-        const beak = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4, 0.9), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
-        beak.position.set(2.1, 2.3, 0);
+        const body = new THREE.Mesh(StylizedGeo.createRoundedBox(3.2, 2.1, 2.4, 0.65, 5), StylizedGeo.mat(0xfef08a, 'rubber'));
+        body.position.y = 1.15;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 14), StylizedGeo.mat(0xfef08a, 'rubber'));
+        head.position.set(1.15, 2.55, 0);
+        const beak = new THREE.Mesh(StylizedGeo.createRoundedBox(0.95, 0.35, 0.85, 0.14, 3), StylizedGeo.mat(0xf97316, 'plastic'));
+        beak.position.set(2.05, 2.38, 0);
         duck.add(body, head, beak);
 
-        duck.position.set(-14, 0, this.player.z - 26);
+        duck.position.set(-14, 0, this.player.z + 26);
         this.scene.add(duck);
         this.specialProps.push({ mesh: duck, type: 'duck', vx: 7.5, life: 5 });
     }
@@ -1520,61 +2310,53 @@ class DuniaErrorEngine {
         const lanes = [-3.2, 0, 3.2];
         for (let i = 0; i < 4; i++) {
             const hammer = new THREE.Group();
-            const head = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 1.3), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-            const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 3.5), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+            const head = new THREE.Mesh(StylizedGeo.createRoundedBox(2.1, 1.25, 1.25, 0.25, 4), StylizedGeo.mat(0xef4444, 'metal'));
+            const handle = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.18, 0.22, 3.4), StylizedGeo.mat(0xd97706, 'wood'));
             handle.position.y = 2.0;
             hammer.add(head, handle);
 
-            const lane = lanes[i % 3];
-            hammer.position.set(lane, 14 + i * 4, this.player.z - 18 - i * 10);
+            hammer.position.set(lanes[i % 3], 14 + i * 3.5, this.player.z + 18 + i * 10);
             this.scene.add(hammer);
-            this.specialProps.push({ mesh: hammer, type: 'hammer', vy: -18, life: 5 });
+            this.specialProps.push({ mesh: hammer, type: 'hammer', vy: -19, life: 5 });
         }
     }
 
     spawnBananaPeel() {
-        const banana = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.2, 6), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
-        banana.position.set(this.monster.x, 0.6, this.monster.z - 0.5);
+        const banana = new THREE.Mesh(StylizedGeo.createOrganicLimb(0.65, 0.12, 1.1), StylizedGeo.mat(0xfacc15, 'rubber'));
+        banana.position.set(this.monster.x, 0.55, this.monster.group.position.z + 0.5);
         this.scene.add(banana);
         this.specialProps.push({ mesh: banana, type: 'prop', life: 3 });
     }
 
     spawnFlyingChickens() {
         for (let i = 0; i < 6; i++) {
-            const chick = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-            chick.position.set(this.monster.x, 2.5, this.monster.z - 1);
+            const chick = new THREE.Mesh(StylizedGeo.createRoundedBox(0.75, 0.75, 0.75, 0.25, 3), StylizedGeo.mat(0xffffff, 'cloth'));
+            chick.position.set(this.monster.x, 2.5, this.monster.group.position.z + 1);
             this.scene.add(chick);
             this.specialProps.push({
                 mesh: chick,
                 type: 'chicken',
                 vx: (Math.random() - 0.5) * 14,
                 vy: 6 + Math.random() * 8,
-                vz: -28 - Math.random() * 10,
+                vz: 28 + Math.random() * 10,
                 life: 3.5
             });
         }
     }
 
-    spawnFloatingProps(kind) {
-        // Efek visual mi raksasa melintang di jalan
+    spawnNoodleProps() {
         for (let i = 0; i < 6; i++) {
-            const noodle = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.22, 6, 12), new THREE.MeshLambertMaterial({ color: 0xfef08a }));
+            const noodle = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.22, 8, 16), StylizedGeo.mat(0xfef08a, 'rubber'));
             noodle.rotation.x = Math.PI / 2;
-            noodle.position.set((Math.random() - 0.5) * 6, 0.15, this.player.z - 12 - i * 9);
+            noodle.position.set((Math.random() - 0.5) * 6, 0.16, this.player.z + 12 + i * 9);
             this.scene.add(noodle);
             this.specialProps.push({ mesh: noodle, type: 'prop', life: 6 });
         }
     }
 
-    activateGiantEyeball() {
-        if (!this.eyeballMesh) return;
-        this.eyeballMesh.visible = true;
-        this.eyeballMesh.position.set(this.player.x, 3.2, this.player.z + 11);
-    }
-
     spawnParticles(x, y, z, colorHex, count = 12) {
-        const geo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
-        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const geo = StylizedGeo.createRoundedBox(0.32, 0.32, 0.32, 0.1, 2);
+        const mat = StylizedGeo.mat(colorHex, 'plastic');
         for (let i = 0; i < count; i++) {
             const p = new THREE.Mesh(geo, mat);
             p.position.set(x, y, z);
@@ -1584,9 +2366,16 @@ class DuniaErrorEngine {
                 vx: (Math.random() - 0.5) * 12,
                 vy: 4 + Math.random() * 10,
                 vz: (Math.random() - 0.5) * 12,
-                life: 0.6 + Math.random() * 0.3
+                life: 0.55 + Math.random() * 0.3
             });
         }
+    }
+
+    flashScreen() {
+        const el = document.getElementById('screen-flash');
+        if (!el) return;
+        el.style.opacity = '0.9';
+        setTimeout(() => { el.style.opacity = '0'; }, 140);
     }
 
     // Kontrol Sesi Permainan
@@ -1594,28 +2383,31 @@ class DuniaErrorEngine {
         this.audio.init();
         this.state = 'PLAYING';
         this.elapsedTime = 0;
+        this.distanceRun = 0;
+        this.timeScale = 1.0;
         this.player.reset();
         this.monster.reset();
         this.eventDirector.reset();
+        this.cutsceneMgr.stop();
+        this.replaySys.reset();
 
-        // Bersihkan rintangan lama
         this.obstacles.forEach(o => this.scene.remove(o.mesh));
         this.obstacles = [];
         this.specialProps.forEach(p => this.scene.remove(p.mesh));
         this.specialProps = [];
 
-        // Isi rintangan awal
+        // Rintangan muncul di DEPAN pemain (+Z) dan bergerak relatif menuju kamera
         for (let i = 1; i <= 7; i++) {
-            this.spawnObstacle(-25 - i * 18);
+            this.spawnObstacle(28 + i * 20);
         }
 
-        // Kejadian pembuka langsung di detik ke-1 agar menarik untuk YouTube Shorts!
+        // Pembukaan langsung menarik perhatian untuk Shorts
         setTimeout(() => {
             if (this.state === 'PLAYING') {
                 this.monster.openDoorAction();
-                this.cameraCtrl.shake(0.35);
+                this.cameraCtrl.shake(0.3, 0.3);
             }
-        }, 600);
+        }, 500);
 
         this.ui.showHUD();
         this.audio.startBGM();
@@ -1641,109 +2433,198 @@ class DuniaErrorEngine {
     stop() {
         this.state = 'MENU';
         this.audio.stopBGM();
+        this.cutsceneMgr.stop();
         this.player.reset();
         this.monster.reset();
         this.eventDirector.reset();
         this.ui.showMainMenu();
+        if (typeof this.options.onExit === 'function') {
+            this.options.onExit();
+        }
     }
 
-    endGame(isWin) {
+    triggerCaughtCutscene() {
+        this.state = 'CUTSCENE';
+        this.audio.stopBGM(); // Musik berhenti mendadak sebelum punchline!
+        this.replaySys.markHighlight('TERTANGKAP MONSTER!');
+        this.cutsceneMgr.start(this.monster.type);
+    }
+
+    finishGameOver(isWin) {
         this.state = 'GAMEOVER';
         this.audio.stopBGM();
-        if (isWin) {
-            this.audio.playWin();
-        } else {
-            this.audio.playHit();
+        if (isWin) this.audio.playWin();
+        const score = Math.floor(this.distanceRun);
+        this.ui.showGameOver(isWin, this.elapsedTime, score, this.eventDirector.eventsTriggeredCount, this.monster.type);
+        if (typeof this.options.onGameOver === 'function') {
+            this.options.onGameOver({ isWin, score, time: this.elapsedTime });
         }
-        this.ui.showGameOver(isWin, this.elapsedTime, this.eventDirector.eventsTriggeredCount, this.eventDirector.chaosLevel);
     }
 
     destroy() {
-        if (this.animFrameId) cancelAnimationFrame(this.animFrameId);
+        if (this.animFrameId) {
+            cancelAnimationFrame(this.animFrameId);
+            this.animFrameId = null;
+        }
         this.audio.stopBGM();
+        this.boundListeners.forEach(l => l.target.removeEventListener(l.type, l.fn));
+        this.boundListeners = [];
+        if (this.renderer && this.renderer.domElement && this.renderer.domElement.parentNode) {
+            this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+        }
+        if (this.renderer) {
+            this.renderer.dispose();
+            this.renderer = null;
+        }
     }
 
-    // Update Simulasi Utama
-    update(dt) {
+    update(rawDt) {
+        const dt = rawDt * this.timeScale;
+
+        if (this.state === 'CUTSCENE') {
+            const done = this.cutsceneMgr.update(rawDt);
+            this.cameraCtrl.update(rawDt, this.player, this.monster, this.state);
+            if (done) {
+                this.finishGameOver(false);
+            }
+            return;
+        }
+
+        if (this.state === 'REPLAY') {
+            const done = this.replaySys.update(rawDt);
+            this.cameraCtrl.update(rawDt, this.player, this.monster, this.state);
+            if (done) {
+                document.getElementById('gameover-screen').classList.remove('hidden');
+                this.state = 'GAMEOVER';
+            }
+            return;
+        }
+
         if (this.state !== 'PLAYING') {
-            this.cameraCtrl.update(dt, this.player, this.monster, true);
+            this.cameraCtrl.update(dt, this.player, this.monster, this.state);
             return;
         }
 
         this.elapsedTime += dt;
+        this.distanceRun = this.player.z * 0.45;
         const timeLeft = Math.max(0, this.maxDuration - this.elapsedTime);
 
-        // Cek Menang (Bertahan hingga waktu habis)
+        if (typeof this.options.onScoreUpdate === 'function') {
+            this.options.onScoreUpdate(Math.floor(this.distanceRun));
+        }
+
+        // Menang jika bertahan hingga timer habis
         if (this.maxDuration < 900 && timeLeft <= 0) {
-            this.endGame(true);
+            this.finishGameOver(true);
             return;
         }
 
-        // Update Event Director & Entitas
         this.eventDirector.update(dt, this.elapsedTime, this.maxDuration);
         this.player.update(dt, this.eventDirector);
-        this.monster.update(dt, this.player.z, this.player.x, this.player.speed, this.eventDirector.chaosLevel);
+        this.monster.update(dt, this.player.z, this.player.x, this.eventDirector.chaosLevel, this.eventDirector.hasEvent('monster_scared'));
 
-        // Mode Auto-Bot (Untuk Content Creator merekam adegan otomatis)
+        // Rekam buffer untuk Auto Replay
+        this.replaySys.recordFrame(this.player, this.monster);
+
         if (this.autoBot) {
             this.runAutoBotLogic();
         }
 
-        // Geser Jalan & Rumput mengikuti pemain
-        this.roadMesh.position.z = this.player.z - 90;
-        this.lineLeft.position.z = this.player.z - 90;
-        this.lineRight.position.z = this.player.z - 90;
-        this.grassMesh.position.z = this.player.z - 90;
+        // Geser Jalan & Lingkungan mengikuti +Z
+        this.roadMesh.position.z = this.player.z + 90;
+        this.curbL.position.z = this.player.z + 90;
+        this.curbR.position.z = this.player.z + 90;
+        this.lineLeft.position.z = this.player.z + 90;
+        this.lineRight.position.z = this.player.z + 90;
+        this.grassMesh.position.z = this.player.z + 90;
 
-        // Daur ulang dekorasi pinggir jalan (Object Pooling)
         for (const chunk of this.sceneryChunks) {
-            if (chunk.position.z > this.player.z + 20) {
-                chunk.position.z -= 24 * 11;
+            if (chunk.position.z < this.player.z - 22) {
+                chunk.position.z += 24 * 11.5;
             }
         }
 
-        // Update & Cek Tabrakan Rintangan
+        // Update 11 Rintangan Berbahaya
         for (let i = this.obstacles.length - 1; i >= 0; i--) {
             const obs = this.obstacles[i];
+            const distToPlayer = obs.mesh.position.z - this.player.z;
+
+            // Animasi spesifik rintangan sebelum menyentuh pemain
+            if (!obs.hit) {
+                if (obs.type === 'swing_hammer' && obs.extra.pivot) {
+                    obs.extra.pivot.rotation.z = Math.sin(this.elapsedTime * 3.8 + i) * 0.85;
+                } else if (obs.type === 'rolling_ball' && obs.extra.ball) {
+                    obs.mesh.position.z -= 5.5 * dt; // Menggelinding berlawanan arah pemain!
+                    obs.extra.ball.rotation.x -= 6.5 * dt;
+                } else if (obs.type === 'vanish_floor' && obs.extra.tile && distToPlayer < 9) {
+                    obs.extra.tile.material.opacity = Math.max(0.15, distToPlayer / 9);
+                } else if (obs.type === 'trap_door' && obs.extra.gate && distToPlayer < 12) {
+                    obs.extra.gate.position.y = Math.max(1.45, 2.45 - (12 - distToPlayer) * 0.12);
+                } else if (obs.type === 'moving_wall') {
+                    obs.mesh.position.x = Math.sin(this.elapsedTime * 2.6 + i) * 3.2;
+                } else if (obs.type === 'cartoon_car') {
+                    obs.mesh.position.x += obs.extra.vx * dt;
+                    if (obs.mesh.position.x > 4.2 || obs.mesh.position.x < -4.2) obs.extra.vx *= -1;
+                } else if (obs.type === 'absurd_fish' && obs.extra.fish) {
+                    obs.extra.fish.position.y = 1.65 + Math.sin(this.elapsedTime * 6) * 0.25;
+                }
+            }
 
             if (obs.hit) {
-                // Animasi rintangan terpental lucu ke udara!
                 obs.mesh.position.y += obs.vy * dt;
                 obs.mesh.position.x += obs.vx * dt;
                 obs.mesh.rotation.x += dt * 10;
                 obs.mesh.rotation.z += dt * 8;
-                obs.vy -= 25 * dt;
+                obs.vy -= 26 * dt;
             } else {
-                // Cek tabrakan dengan pemain
                 const dz = Math.abs(obs.mesh.position.z - this.player.z);
                 const dx = Math.abs(obs.mesh.position.x - this.player.x);
-                const hitRadius = this.player.isGiant ? 2.2 : 1.15;
+                const hitRadius = this.player.isGiant ? 2.1 : 1.15;
 
-                if (dz < 1.1 && dx < hitRadius && this.player.y < obs.height) {
-                    obs.hit = true;
-                    obs.vy = 16;
-                    obs.vx = (Math.random() - 0.5) * 14;
-                    this.spawnParticles(obs.mesh.position.x, 1, obs.mesh.position.z, 0xfacc15, 14);
-                    this.cameraCtrl.shake(0.35);
+                if (dz < 1.15 && dx < hitRadius) {
+                    // Cek apakah pemain berhasil melompat atau slide melewati rintangan
+                    const clearedByJump = !obs.requireSlide && this.player.y >= obs.height;
+                    const clearedBySlide = obs.requireSlide && this.player.slideTimer > 0;
 
-                    const wasStunned = this.player.hitObstacle();
-                    if (wasStunned) {
-                        // Kulkas semakin mendekat saat pemain tersandung!
-                        this.monster.distanceBehind = Math.max(1.2, this.monster.distanceBehind - 2.3);
+                    if (!clearedByJump && !clearedBySlide) {
+                        obs.hit = true;
+                        obs.vy = 15;
+                        obs.vx = (Math.random() - 0.5) * 14;
+                        this.spawnParticles(obs.mesh.position.x, 1, obs.mesh.position.z, 0xfacc15, 14);
+                        this.cameraCtrl.shake(0.35, 0.3);
+
+                        if (obs.type === 'laser_beam') this.audio.playLaser();
+                        if (obs.type === 'cartoon_car') this.audio.playHorn();
+
+                        const pushX = obs.type === 'conveyor' ? obs.extra.pushDir : (Math.random() - 0.5) * 8;
+                        const wasStunned = this.player.triggerCollisionReaction(obs.reaction, pushX);
+                        if (wasStunned) {
+                            this.monster.distanceBehind = Math.max(1.2, this.monster.distanceBehind - 2.35);
+                            this.replaySys.markHighlight(`TERTABRAK ${obs.type.toUpperCase()}!`);
+                        }
                     }
+                }
+
+                // Monster juga bereaksi jika menabrak rintangan!
+                const mdz = Math.abs(obs.mesh.position.z - this.monster.group.position.z);
+                const mdx = Math.abs(obs.mesh.position.x - this.monster.x);
+                if (mdz < 1.2 && mdx < 1.4 && !obs.hit) {
+                    obs.hit = true;
+                    obs.vy = 14;
+                    this.monster.stumbleOnObstacle();
                 }
             }
 
-            // Hapus jika sudah jauh di belakang & spawn baru di depan
-            if (obs.mesh.position.z > this.player.z + 18) {
+            // Daur ulang rintangan yang sudah lewat di belakang monster (-Z)
+            if (obs.mesh.position.z < this.player.z - 22) {
                 this.scene.remove(obs.mesh);
                 this.obstacles.splice(i, 1);
-                const farthestZ = this.obstacles.reduce((min, o) => Math.min(min, o.mesh.position.z), this.player.z - 60);
-                this.spawnObstacle(farthestZ - (15 + Math.random() * 8));
+                const farthestZ = this.obstacles.reduce((max, o) => Math.max(max, o.mesh.position.z), this.player.z + 65);
+                this.spawnObstacle(farthestZ + (17 + Math.random() * 8));
             }
         }
 
-        // Update Properti Kejadian Absurd (Bebek Raksasa, Palu Langit, Ayam Terbang)
+        // Update Properti Kejadian Absurd
         for (let i = this.specialProps.length - 1; i >= 0; i--) {
             const sp = this.specialProps[i];
             sp.life -= dt;
@@ -1751,7 +2632,6 @@ class DuniaErrorEngine {
             if (sp.type === 'duck') {
                 sp.mesh.position.x += sp.vx * dt;
                 sp.mesh.position.y = Math.abs(Math.sin(sp.life * 10)) * 0.4;
-                // Cek tabrakan dengan bebek raksasa
                 if (Math.abs(sp.mesh.position.z - this.player.z) < 1.8 && Math.abs(sp.mesh.position.x - this.player.x) < 2.2 && this.player.y < 2.2) {
                     this.player.bounceUp(25);
                     this.spawnParticles(this.player.x, 2, this.player.z, 0xfef08a, 15);
@@ -1762,12 +2642,12 @@ class DuniaErrorEngine {
                     sp.mesh.position.y += sp.vy * dt;
                     if (sp.mesh.position.y <= 0.7) {
                         sp.mesh.position.y = 0.7;
-                        this.cameraCtrl.shake(0.3);
+                        this.cameraCtrl.shake(0.3, 0.25);
                         this.spawnParticles(sp.mesh.position.x, 0.5, sp.mesh.position.z, 0xef4444, 10);
                     }
                 }
                 if (Math.abs(sp.mesh.position.z - this.player.z) < 1.3 && Math.abs(sp.mesh.position.x - this.player.x) < 1.3 && this.player.y < 2.0) {
-                    if (this.player.hitObstacle()) {
+                    if (this.player.triggerCollisionReaction('LAUNCH', 0)) {
                         this.monster.distanceBehind -= 2.0;
                     }
                     sp.life = 0;
@@ -1786,14 +2666,7 @@ class DuniaErrorEngine {
             }
         }
 
-        // Update Bola Mata Raksasa jika aktif
-        if (this.eyeballMesh && this.eyeballMesh.visible) {
-            this.eyeballMesh.position.z = this.player.z + 9.5;
-            this.eyeballMesh.position.x += (this.player.x - this.eyeballMesh.position.x) * dt * 3;
-            this.eyeballMesh.rotation.z = Math.sin(this.elapsedTime * 6) * 0.3;
-        }
-
-        // Update Partikel Ledakan Kartun
+        // Update Partikel
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const pt = this.particles[i];
             pt.life -= dt;
@@ -1808,24 +2681,23 @@ class DuniaErrorEngine {
             }
         }
 
-        // Cek apakah Kulkas Kaki berhasil menangkap pemain!
+        // Cek apakah Monster berhasil menangkap pemain!
         if (this.monster.distanceBehind <= 1.45) {
-            this.spawnParticles(this.player.x, 1.5, this.player.z, 0x38bdf8, 25);
-            this.endGame(false);
+            this.triggerCaughtCutscene();
             return;
         }
 
-        // Update Kamera & HUD
-        this.cameraCtrl.update(dt, this.player, this.monster, false);
-        this.ui.updateHUD(timeLeft, this.eventDirector.chaosLevel, this.monster.distanceBehind, this.player.dashCooldown);
+        this.cameraCtrl.update(dt, this.player, this.monster, this.state);
+        this.ui.updateHUD(timeLeft, Math.floor(this.distanceRun), this.eventDirector.chaosLevel, this.monster.distanceBehind, this.player.dashCooldown, this.player.rig.data.dashCd);
     }
 
     runAutoBotLogic() {
-        // AI pintar untuk menghindari rintangan secara otomatis saat merekam konten
         for (const obs of this.obstacles) {
-            const dz = this.player.z - obs.mesh.position.z;
-            if (dz > 2 && dz < 11 && obs.lane === this.player.currentLane && !obs.hit) {
-                if (this.player.currentLane === 1) {
+            const dz = obs.mesh.position.z - this.player.z;
+            if (dz > 2 && dz < 11 && Math.abs(obs.mesh.position.x - this.player.x) < 1.6 && !obs.hit) {
+                if (obs.requireSlide) {
+                    this.player.slide();
+                } else if (this.player.currentLane === 1) {
                     Math.random() < 0.5 ? this.player.moveLeft() : this.player.moveRight();
                 } else {
                     this.player.currentLane = 1;
@@ -1841,7 +2713,9 @@ class DuniaErrorEngine {
         this.lastTime = now;
 
         this.update(dt);
-        this.renderer.render(this.scene, this.camera);
+        if (this.renderer && this.scene && this.camera) {
+            this.renderer.render(this.scene, this.camera);
+        }
     }
 
     onResize() {
@@ -1863,13 +2737,12 @@ class DuniaErrorEngine {
 
         CHARACTER_ROSTER.forEach((char, idx) => {
             const btn = document.createElement('button');
-            btn.className = `p-1.5 rounded-xl border-2 flex flex-col items-center justify-center transition ${idx === 0 ? 'bg-yellow-300 border-black scale-105' : 'bg-white/80 border-transparent'}`;
-            btn.innerHTML = `<span class="text-2xl leading-none">${char.icon}</span><span class="text-[9px] font-bold text-black truncate w-full mt-1">${char.name.split(' ').pop()}</span>`;
+            btn.className = `p-1.5 rounded-xl border-2 flex flex-col items-center justify-center transition ${idx === 0 ? 'bg-amber-300 border-black scale-105' : 'bg-white/85 border-transparent'}`;
+            btn.innerHTML = `<span class="text-xl leading-none">${char.icon}</span><span class="text-[8px] font-bold text-black truncate w-full mt-0.5">${char.name.split(' ').pop()}</span>`;
             btn.onclick = () => this.selectCharacter(idx);
             grid.appendChild(btn);
         });
 
-        // Isi Tombol Event Absurd Manual di Content Creator Mode
         const ccGrid = document.getElementById('cc-event-buttons');
         ccGrid.innerHTML = '';
         ABSURD_EVENTS.forEach(ev => {
@@ -1902,28 +2775,25 @@ class DuniaErrorEngine {
                 document.getElementById('event-title').textContent = text;
                 banner.classList.remove('hidden');
                 banner.classList.remove('animate-pop');
-                void banner.offsetWidth; // Trigger reflow
+                void banner.offsetWidth;
                 banner.classList.add('animate-pop');
 
                 if (this.bannerTimeout) clearTimeout(this.bannerTimeout);
-                this.bannerTimeout = setTimeout(() => {
-                    banner.classList.add('hidden');
-                }, 2600);
+                this.bannerTimeout = setTimeout(() => banner.classList.add('hidden'), 2600);
             },
-            updateHUD(timeLeft, chaosLevel, monsterDist, dashCd) {
+            updateHUD(timeLeft, scoreDist, chaosLevel, monsterDist, dashCd, maxDashCd) {
                 document.getElementById('hud-timer').textContent = timeLeft > 500 ? '∞' : `${timeLeft.toFixed(1)}s`;
-                document.getElementById('hud-chaos').textContent = `CHAOS LV.${chaosLevel}`;
+                document.getElementById('hud-score').textContent = `${scoreDist}m`;
+                document.getElementById('hud-chaos').textContent = `LV.${chaosLevel}`;
 
-                // Kalkulasi Danger Bar (Semakin dekat kulkas, semakin penuh)
                 const dangerPct = Math.max(10, Math.min(100, Math.round((1 - (monsterDist - 1.4) / 10) * 100)));
                 document.getElementById('danger-bar').style.width = `${dangerPct}%`;
                 document.getElementById('danger-text').textContent = dangerPct > 75 ? 'AWAS DEKAT!' : 'MENGEJAR!';
 
-                // Cooldown Dash
-                const dashPct = Math.max(0, Math.min(100, Math.round((1 - dashCd / 2.0) * 100)));
+                const dashPct = Math.max(0, Math.min(100, Math.round((1 - dashCd / maxDashCd) * 100)));
                 document.getElementById('dash-cooldown-bar').style.width = `${dashPct}%`;
             },
-            showGameOver(isWin, survivedTime, eventCount, chaosLv) {
+            showGameOver(isWin, survivedTime, scoreDist, eventCount, monsterType) {
                 document.getElementById('hud-layer').classList.add('hidden');
                 const screen = document.getElementById('gameover-screen');
                 screen.classList.remove('hidden');
@@ -1934,25 +2804,29 @@ class DuniaErrorEngine {
 
                 if (isWin) {
                     badge.className = 'inline-block bg-green-500 text-white text-xs font-extrabold px-3 py-1 rounded-full border-2 border-black mb-2';
-                    badge.textContent = 'SELAMAT DARI KULKAS!';
-                    title.textContent = 'KULKAS KEHABISAN LISTRIK! 🔌';
-                    sub.textContent = 'Stekernya tercabut! Kamu berhasil kabur dari Dunia Error!';
+                    badge.textContent = 'SELAMAT DARI KEJARAN!';
+                    title.textContent = 'KAMU BERHASIL LOLOS! 🏆';
+                    sub.textContent = 'Monster kehabisan tenaga dan terjatuh kelelahan!';
                 } else {
-                    badge.className = 'inline-block bg-red-500 text-white text-xs font-extrabold px-3 py-1 rounded-full border-2 border-black mb-2';
-                    badge.textContent = 'TERTANGKAP KULKAS!';
-                    const endings = [
-                        { t: 'KAMU JADI ES BATU! 🧊', s: 'Kulkas berkaki memasukkanmu ke freezer bersama ayam beku!' },
-                        { t: 'DIJADIKAN PUDING! 🍮', s: 'Kulkas menutup pintunya dan membawamu pulang!' },
-                        { t: 'ERROR 404: KAMU HILANG! 👾', s: 'Kulkas menabrakmu hingga terpental ke dimensi lain!' }
-                    ];
-                    const pick = endings[Math.floor(Math.random() * endings.length)];
-                    title.textContent = pick.t;
-                    sub.textContent = pick.s;
+                    badge.className = 'inline-block bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full border-2 border-black mb-2';
+                    if (monsterType === 'burger') {
+                        badge.textContent = 'BURGER MENANG';
+                        title.textContent = 'BURGER MENANG! 🍔';
+                        sub.textContent = 'Kamu ditelan bulat-bulat dan disambut sendawa puas!';
+                    } else if (monsterType === 'vacuum') {
+                        badge.textContent = 'PENYEDOT DEBU MENANG';
+                        title.textContent = 'TERSEDOT KE KANTONG DEBU! 🛸';
+                        sub.textContent = 'Kamu masuk ke kantong debu bersama remah kerupuk!';
+                    } else {
+                        badge.textContent = 'KULKAS MENANG';
+                        title.textContent = 'KULKAS MENANG! 🧊';
+                        sub.textContent = 'Pintu freezer terbanting rapat! Kamu resmi jadi es batu!';
+                    }
                 }
 
                 document.getElementById('stat-time').textContent = `${survivedTime.toFixed(1)}s`;
+                document.getElementById('stat-dist').textContent = `${scoreDist}m`;
                 document.getElementById('stat-events').textContent = `${eventCount}x`;
-                document.getElementById('stat-chaos').textContent = `LV.${chaosLv}`;
             }
         };
     }
@@ -1965,41 +2839,68 @@ class DuniaErrorEngine {
         this.audio.playStep();
 
         document.getElementById('selected-char-name').textContent = char.name;
+        document.getElementById('selected-char-skill').textContent = char.skillDesc;
         const buttons = document.getElementById('char-grid').children;
         for (let i = 0; i < buttons.length; i++) {
-            buttons[i].className = `p-1.5 rounded-xl border-2 flex flex-col items-center justify-center transition ${i === this.selectedCharIndex ? 'bg-yellow-300 border-black scale-105' : 'bg-white/80 border-transparent'}`;
+            buttons[i].className = `p-1.5 rounded-xl border-2 flex flex-col items-center justify-center transition ${i === this.selectedCharIndex ? 'bg-amber-300 border-black scale-105' : 'bg-white/85 border-transparent'}`;
         }
     }
 
+    selectMonsterType(type) {
+        this.monster.setType(type);
+        const labels = {
+            fridge: { btn: '👾 Monster: Kulkas', hud: '🧊 KULKAS', sub: '🧊 KULKAS BERKAKI MENGEJAR! 🦵' },
+            burger: { btn: '👾 Monster: Burger', hud: '🍔 BURGER', sub: '🍔 BURGER RAKSASA LAPAR! 🦵' },
+            vacuum: { btn: '👾 Monster: Vacuum', hud: '🛸 VACUUM', sub: '🛸 PENYEDOT DEBU TURBO! ⚡' }
+        };
+        const info = labels[type] || labels.fridge;
+        document.getElementById('btn-cycle-monster').textContent = info.btn;
+        document.getElementById('hud-monster-label').textContent = info.hud;
+        document.getElementById('menu-subtitle').textContent = info.sub;
+        document.getElementById('cc-monster-type').value = type;
+    }
+
+    addListener(target, type, fn, opts) {
+        target.addEventListener(type, fn, opts);
+        this.boundListeners.push({ target, type, fn });
+    }
+
     setupInputs() {
-        // Tombol Menu Utama & Pemilihan Karakter
         document.getElementById('btn-prev-char').onclick = () => this.selectCharacter(this.selectedCharIndex - 1);
         document.getElementById('btn-next-char').onclick = () => this.selectCharacter(this.selectedCharIndex + 1);
+        document.getElementById('btn-cycle-monster').onclick = () => {
+            this.selectedMonsterIndex = (this.selectedMonsterIndex + 1) % this.monsterTypes.length;
+            this.selectMonsterType(this.monsterTypes[this.selectedMonsterIndex]);
+            this.audio.playMonsterRoar();
+        };
+
         document.getElementById('btn-start-game').onclick = () => this.start();
         document.getElementById('btn-menu-creator').onclick = () => {
             this.start();
             document.getElementById('creator-panel').classList.remove('hidden');
         };
 
-        // Tombol HUD & Pause
-        document.getElementById('btn-dash').onclick = () => {
-            if (this.state === 'PLAYING') this.player.dash();
-        };
+        document.getElementById('btn-dash').onclick = () => { if (this.state === 'PLAYING') this.player.dash(); };
+        document.getElementById('btn-slide').onclick = () => { if (this.state === 'PLAYING') this.player.slide(); };
         document.getElementById('btn-pause').onclick = () => this.pause();
         document.getElementById('btn-resume').onclick = () => this.resume();
         document.getElementById('btn-pause-restart').onclick = () => this.start();
         document.getElementById('btn-pause-menu').onclick = () => this.stop();
         document.getElementById('btn-play-again').onclick = () => this.start();
         document.getElementById('btn-back-menu').onclick = () => this.stop();
+        document.getElementById('btn-watch-replay').onclick = () => {
+            if (this.replaySys.startReplay()) {
+                this.state = 'REPLAY';
+            }
+        };
 
-        // Tombol Suara
         document.getElementById('btn-sound-toggle').onclick = (e) => {
             this.audio.init();
             const on = this.audio.toggle();
             e.currentTarget.textContent = on ? '🔊' : '🔇';
         };
 
-        // Content Creator Mode Controls
+        // Content Creator Studio Controls
         const creatorPanel = document.getElementById('creator-panel');
         document.getElementById('btn-creator-toggle').onclick = () => creatorPanel.classList.toggle('hidden');
         document.getElementById('btn-close-creator').onclick = () => creatorPanel.classList.add('hidden');
@@ -2014,70 +2915,86 @@ class DuniaErrorEngine {
         };
         document.getElementById('btn-show-ui').onclick = () => {
             document.getElementById('btn-show-ui').classList.add('hidden');
-            if (this.state === 'PLAYING') {
-                document.getElementById('hud-layer').classList.remove('hidden');
-            }
+            if (this.state === 'PLAYING') document.getElementById('hud-layer').classList.remove('hidden');
         };
         document.getElementById('cc-toggle-bot').onclick = (e) => {
             this.autoBot = !this.autoBot;
-            e.currentTarget.textContent = `🤖 Mode Auto-Bot: ${this.autoBot ? 'ON' : 'OFF'}`;
+            e.currentTarget.textContent = `🤖 Auto-Bot: ${this.autoBot ? 'ON' : 'OFF'}`;
             document.getElementById('autoplay-badge').classList.toggle('hidden', !this.autoBot);
+        };
+        document.getElementById('cc-trigger-replay').onclick = () => {
+            creatorPanel.classList.add('hidden');
+            if (this.replaySys.startReplay()) this.state = 'REPLAY';
+        };
+        document.getElementById('cc-trigger-ending').onclick = () => {
+            creatorPanel.classList.add('hidden');
+            this.triggerCaughtCutscene();
         };
         document.getElementById('cc-chaos-boost').onclick = () => {
             this.eventDirector.chaosLevel = Math.min(10, this.eventDirector.chaosLevel + 2);
             this.eventDirector.eventCooldown = 0.1;
         };
-        document.getElementById('cc-monster-skin').onchange = (e) => {
-            this.monster.setSkin(e.target.value);
-        };
-        document.getElementById('cc-duration').onchange = (e) => {
-            this.maxDuration = parseInt(e.target.value, 10);
-        };
+        document.getElementById('cc-monster-type').onchange = (e) => this.selectMonsterType(e.target.value);
+        document.getElementById('cc-arena-theme').onchange = (e) => this.setArenaTheme(e.target.value);
+        document.getElementById('cc-difficulty').onchange = (e) => { this.monster.aggressiveness = parseFloat(e.target.value); };
+        document.getElementById('cc-duration').onchange = (e) => { this.maxDuration = parseInt(e.target.value, 10); };
 
-        // Kontrol Keyboard (Komputer)
-        window.addEventListener('keydown', (e) => {
+        // Keyboard Controls
+        this.addListener(window, 'keydown', (e) => {
             if (this.state !== 'PLAYING') return;
             if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.player.moveLeft();
             if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.player.moveRight();
             if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') this.player.jump();
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') this.player.slide();
             if (e.key === 'Shift' || e.key === 'e' || e.key === 'E') this.player.dash();
         });
 
-        // Kontrol Sentuh Swipe Android
+        // Android Swipe Controls (Kiri, Kanan, Atas Lompat, Bawah Slide)
         const shell = document.getElementById('canvas-container');
         let touchStartX = 0;
         let touchStartY = 0;
 
-        shell.addEventListener('touchstart', (e) => {
+        this.addListener(shell, 'touchstart', (e) => {
             if (e.touches.length > 0) {
                 touchStartX = e.touches[0].clientX;
                 touchStartY = e.touches[0].clientY;
             }
         }, { passive: true });
 
-        shell.addEventListener('touchend', (e) => {
+        this.addListener(shell, 'touchend', (e) => {
             if (this.state !== 'PLAYING' || e.changedTouches.length === 0) return;
             const dx = e.changedTouches[0].clientX - touchStartX;
             const dy = e.changedTouches[0].clientY - touchStartY;
 
             if (Math.abs(dx) > Math.abs(dy)) {
-                if (dx > 28) this.player.moveRight();
-                else if (dx < -28) this.player.moveLeft();
+                if (dx > 26) this.player.moveRight();
+                else if (dx < -26) this.player.moveLeft();
             } else {
-                if (dy < -28) this.player.jump();
+                if (dy < -26) this.player.jump();
+                else if (dy > 26) this.player.slide();
             }
         }, { passive: true });
     }
 }
 
 // ----------------------------------------------------------------------------
-// 8. EXPORT MODUL UNTUK ABSURD GAME HUB & INISIALISASI MANDIRI
+// 9. EXPORT MODULAR ABSURD GAME HUB API & AUTO-BOOT
 // ----------------------------------------------------------------------------
-window.DuniaErrorGame = new DuniaErrorEngine();
+const engineInstance = new DuniaErrorEngine();
+
+window.MonsterSurvivalGame = {
+    init: (container, options) => engineInstance.init(container, options),
+    start: () => engineInstance.start(),
+    pause: () => engineInstance.pause(),
+    resume: () => engineInstance.resume(),
+    stop: () => engineInstance.stop(),
+    destroy: () => engineInstance.destroy()
+};
+window.DuniaErrorGame = window.MonsterSurvivalGame;
 
 window.addEventListener('load', () => {
     const container = document.getElementById('canvas-container');
-    window.DuniaErrorGame.init(container);
+    window.MonsterSurvivalGame.init(container);
 });
 </script>
 </body>
