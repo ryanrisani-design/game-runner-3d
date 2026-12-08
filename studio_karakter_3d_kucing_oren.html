@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Studio Karakter 3D - Kucing Oren</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#101827;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+  #app{height:100dvh;display:flex;flex-direction:column}
+  header{padding:13px 16px 9px;background:#172235;border-bottom:1px solid #334155}
+  h1{font-size:17px;margin:0 0 3px}
+  header p{font-size:12px;color:#b8c5d6;margin:0}
+  #stage{position:relative;flex:1;min-height:0;touch-action:none}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hint{position:absolute;top:12px;left:12px;background:#0f172acc;padding:8px 11px;border:1px solid #475569;border-radius:12px;font-size:11px;color:#dbeafe;pointer-events:none}
+  #panel{background:#172235;border-top:1px solid #334155;padding:10px 13px calc(12px + env(safe-area-inset-bottom));}
+  .row{display:flex;gap:8px;align-items:center}
+  button{border:0;border-radius:12px;padding:11px 13px;font-weight:700;color:#102033;background:#fbbf24;font-size:13px;flex:1}
+  button.secondary{background:#334155;color:#f8fafc}
+  button:active{transform:scale(.98)}
+  .small{font-size:11px;color:#aebdd0;margin:8px 0 0;text-align:center}
+  #status{font-size:12px;color:#fde68a;text-align:center;margin:0 0 9px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🐱 Studio Karakter 3D — Kucing Oren</h1>
+    <p>Prototype pertama • model 3D dibuat langsung dengan kode</p>
+  </header>
+  <main id="stage">
+    <div id="hint">Geser layar untuk memutar karakter 360°</div>
+  </main>
+  <section id="panel">
+    <p id="status">Model 3D siap. Coba putar dengan jari.</p>
+    <div class="row">
+      <button id="run">▶ Animasi lari</button>
+      <button id="reset" class="secondary">⟲ Reset tampilan</button>
+    </div>
+    <p class="small">Ini model 3D sungguhan, bukan gambar 2D. Tahap berikutnya kita poles bentuk wajah dan tubuhnya.</p>
+  </section>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bd5f2);
+scene.fog=new THREE.Fog(0x9bd5f2,9,20);
+
+const camera=new THREE.PerspectiveCamera(36,1,0.1,100);
+camera.position.set(0,2.35,7.8);
+camera.lookAt(0,1.35,0);
+
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x8b674b,2.0));
+const key=new THREE.DirectionalLight(0xffffff,2.5);
+key.position.set(-3,7,5); key.castShadow=true; key.shadow.mapSize.set(1024,1024);
+scene.add(key);
+const fill=new THREE.DirectionalLight(0xffd18a,1.1); fill.position.set(4,3,-4); scene.add(fill);
+
+const floor=new THREE.Mesh(new THREE.CircleGeometry(5,64),new THREE.MeshStandardMaterial({color:0x72b9a1,roughness:1}));
+floor.rotation.x=-Math.PI/2; floor.position.y=-0.035; floor.receiveShadow=true; scene.add(floor);
+const grid=new THREE.GridHelper(10,20,0x4c9a83,0x62a891); grid.position.y=-0.025; scene.add(grid);
+
+const orange=new THREE.MeshStandardMaterial({color:0xf28a24,roughness:.82});
+const lightOrange=new THREE.MeshStandardMaterial({color:0xffb347,roughness:.8});
+const cream=new THREE.MeshStandardMaterial({color:0xffe3b0,roughness:.9});
+const dark=new THREE.MeshStandardMaterial({color:0x3b241c,roughness:.7});
+const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.45});
+const pink=new THREE.MeshStandardMaterial({color:0xf28b9b,roughness:.7});
+const black=new THREE.MeshStandardMaterial({color:0x171717,roughness:.4});
+
+const cat=new THREE.Group(); scene.add(cat);
+const torso=new THREE.Group(); cat.add(torso);
+function ellipsoid(parent,mat,pos,scale,seg=32){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,seg),mat);
+ m.position.set(...pos); m.scale.set(...scale); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+}
+function cone(parent,mat,pos,r,h,rot=[0,0,0]){
+ const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,32),mat);
+ m.position.set(...pos); m.rotation.set(...rot); m.castShadow=true; parent.add(m); return m;
+}
+// body and belly
+ellipsoid(torso,orange,[0,1.02,0],[.67,.83,.48]);
+ellipsoid(torso,cream,[0,.98,.405],[.43,.58,.12]);
+// head
+const head=new THREE.Group(); head.position.set(0,2.05,.02); torso.add(head);
+ellipsoid(head,lightOrange,[0,0,0],[.78,.67,.58],40);
+// ears
+cone(head,orange,[-.48,.56,-.01],.29,.72,[0,0,.18]);
+cone(head,orange,[.48,.56,-.01],.29,.72,[0,0,-.18]);
+ellipsoid(head,pink,[-.48,.54,.17],[.12,.25,.045]);
+ellipsoid(head,pink,[.48,.54,.17],[.12,.25,.045]);
+// muzzle and cheeks
+ellipsoid(head,cream,[0,-.22,.49],[.39,.23,.18]);
+ellipsoid(head,cream,[-.2,-.18,.51],[.22,.17,.13]);
+ellipsoid(head,cream,[.2,-.18,.51],[.22,.17,.13]);
+// eyes
+for(const x of [-.29,.29]){
+ ellipsoid(head,white,[x,.10,.505],[.19,.235,.105]);
+ ellipsoid(head,dark,[x+.025,.08,.595],[.085,.14,.055]);
+ ellipsoid(head,white,[x+.05,.145,.64],[.035,.045,.02],20);
+}
+// nose
+ellipsoid(head,pink,[0,-.13,.68],[.085,.06,.045],24);
+// mouth simple curved smile made from tube curves
+function tube(parent,points,mat,r=.018){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+ const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,8,false),mat); parent.add(mesh); return mesh;
+}
+tube(head,[[0,-.18,.67],[0,-.28,.68],[-.12,-.32,.64]],dark,.018);
+tube(head,[[0,-.28,.68],[.12,-.32,.64]],dark,.018);
+// whiskers
+for(const s of [-1,1]){
+ for(let i=0;i<3;i++){
+  tube(head,[[s*.24,-.22-i*.045,.58],[s*.48,-.18-i*.07,.54],[s*.66,-.16-i*.09,.48]],cream,.009);
+ }
+}
+// arms
+const arms=[];
+for(const s of [-1,1]){
+ const pivot=new THREE.Group(); pivot.position.set(s*.59,1.48,0); torso.add(pivot);
+ ellipsoid(pivot,orange,[s*.10,-.23,.03],[.19,.38,.19]).rotation.z=-s*.28;
+ ellipsoid(pivot,lightOrange,[s*.13,-.48,.12],[.18,.16,.17]);
+ arms.push(pivot);
+}
+// legs, pivot at bottom body
+const legs=[];
+for(const s of [-1,1]){
+ const pivot=new THREE.Group(); pivot.position.set(s*.29,.48,0); torso.add(pivot);
+ ellipsoid(pivot,orange,[0,-.18,0],[.22,.40,.23]);
+ ellipsoid(pivot,lightOrange,[0,-.43,.13],[.25,.15,.29]);
+ legs.push(pivot);
+}
+// tail as curved tube, animated via group rotation
+const tailPivot=new THREE.Group(); tailPivot.position.set(0,1.0,-.42); torso.add(tailPivot);
+const tailCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(0,0,0),new THREE.Vector3(.25,.18,-.12),new THREE.Vector3(.48,.48,-.1),new THREE.Vector3(.35,.72,-.06)
+]);
+const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,32,.085,12,false),orange); tail.castShadow=true; tailPivot.add(tail);
+ellipsoid(tailPivot,lightOrange,[.35,.72,-.06],[.09,.09,.09]);
+
+// small ground shadow
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.8,40),new THREE.MeshBasicMaterial({color:0x315b58,transparent:true,opacity:.18}));
+shadow.rotation.x=-Math.PI/2; shadow.position.y=.005; scene.add(shadow);
+
+let running=false, elapsed=0, dragging=false, lastX=0, rotY=0;
+const runBtn=document.getElementById('run');
+runBtn.addEventListener('click',()=>{running=!running;runBtn.textContent=running?'Ⅱ Hentikan animasi':'▶ Animasi lari';document.getElementById('status').textContent=running?'Animasi lari sedang berjalan.':'Animasi dihentikan.';});
+stage.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;stage.setPointerCapture(e.pointerId);});
+stage.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX;lastX=e.clientX;rotY+=dx*.012;cat.rotation.y=rotY;});
+stage.addEventListener('pointerup',()=>dragging=false);
+stage.addEventListener('pointercancel',()=>dragging=false);
+document.getElementById('reset').addEventListener('click',()=>{rotY=0;cat.rotation.y=0;running=false;runBtn.textContent='▶ Animasi lari';document.getElementById('status').textContent='Tampilan direset.';});
+
+function resize(){
+ const w=stage.clientWidth,h=stage.clientHeight;
+ camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h,false);
+}
+window.addEventListener('resize',resize); resize();
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04); elapsed+=dt;
+ if(running){
+  const t=elapsed*9;
+  legs[0].rotation.x=Math.sin(t)*.75;
+  legs[1].rotation.x=Math.sin(t+Math.PI)*.75;
+  arms[0].rotation.x=Math.sin(t+Math.PI)*.48;
+  arms[1].rotation.x=Math.sin(t)*.48;
+  torso.position.y=Math.abs(Math.sin(t*2))*.09;
+  head.rotation.z=Math.sin(t)*.035;
+  tailPivot.rotation.x=Math.sin(t*.7)*.15;
+  tailPivot.rotation.z=Math.sin(t)*.18;
+ }else{
+  legs.forEach(v=>v.rotation.x=THREE.MathUtils.damp(v.rotation.x,0,8,dt));
+  arms.forEach(v=>v.rotation.x=THREE.MathUtils.damp(v.rotation.x,0,8,dt));
+  torso.position.y=THREE.MathUtils.damp(torso.position.y,0,8,dt);
+  head.rotation.z=THREE.MathUtils.damp(head.rotation.z,0,8,dt);
+  tailPivot.rotation.z=Math.sin(elapsed*1.3)*.045;
+ }
+ shadow.scale.setScalar(1-torso.position.y*.7);
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
