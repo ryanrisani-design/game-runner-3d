@@ -3031,8 +3031,9 @@ class CameraController {
             this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
         }
 
-        // Keep the elevated camera flatter so character faces remain visible; frame both runners slightly higher on screen.
-        this.camera.lookAt(player.x * 0.42, 7.5 + player.y * 0.16, player.z + 16.0);
+        // Aim back at the runners: camera is ahead (+Z), while the player and monster are behind it.
+        // The old target (player.z + 16) pointed past both characters, leaving the play area out of frame.
+        this.camera.lookAt(player.x * 0.42, 2.2 + player.y * 0.16, player.z - 2.0);
     }
 }
 
