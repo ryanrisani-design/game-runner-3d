@@ -513,9 +513,17 @@ class AudioManager {
         this.enabled = true;
         this.bgmInterval = null;
         this.bgmStep = 0;
+        this.chickenCrowAudio = null;
     }
 
     init() {
+        // Muat rekaman kokok ayam public-domain saat tombol mulai ditekan.
+        if (!this.chickenCrowAudio && typeof Audio !== 'undefined') {
+            this.chickenCrowAudio = new Audio('https://upload.wikimedia.org/wikipedia/commons/c/c5/Small_rooster_crowing.ogg');
+            this.chickenCrowAudio.preload = 'auto';
+            this.chickenCrowAudio.volume = 0.9;
+            this.chickenCrowAudio.load();
+        }
         if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx) this.ctx = new AudioCtx();
@@ -585,28 +593,42 @@ class AudioManager {
         this.playTone(520, 'square', 0.11, 0.16);
         setTimeout(() => this.playTone(780, 'square', 0.18, 0.16), 100);
     }
-    speak(text, rate = 1.08, pitch = 1.18) {
-        // Gunakan suara TTS perangkat/browser; fallback ke efek suara jika TTS tidak tersedia.
-        if (!this.enabled) return false;
-        if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false;
+    speak(text, rate = 1.02, pitch = 1.22) {
+        if (!this.enabled || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false;
         try {
-            window.speechSynthesis.cancel();
+            const synth = window.speechSynthesis;
+            synth.cancel();
             const utterance = new SpeechSynthesisUtterance(text);
             utterance.lang = 'id-ID';
             utterance.rate = rate;
             utterance.pitch = pitch;
             utterance.volume = 1;
-            const voices = window.speechSynthesis.getVoices();
-            const indoVoice = voices.find(v => /^id(-|_)/i.test(v.lang));
+            const indoVoice = synth.getVoices().find(v => /^id([-_]|$)/i.test(v.lang));
             if (indoVoice) utterance.voice = indoVoice;
-            window.speechSynthesis.speak(utterance);
+            synth.speak(utterance);
             return true;
         } catch (e) { return false; }
     }
     playChickenCrow() {
-        // Lapisan nada pendek untuk mempertegas suara kokok dari TTS.
-        this.playTone(620, 'sawtooth', 0.18, 0.12, 930);
-        setTimeout(() => this.playTone(760, 'triangle', 0.32, 0.13, 420), 180);
+        if (!this.enabled) return;
+        try {
+            if (!this.chickenCrowAudio && typeof Audio !== 'undefined') {
+                this.chickenCrowAudio = new Audio('https://upload.wikimedia.org/wikipedia/commons/c/c5/Small_rooster_crowing.ogg');
+                this.chickenCrowAudio.preload = 'auto';
+                this.chickenCrowAudio.volume = 0.9;
+            }
+            if (this.chickenCrowAudio) {
+                this.chickenCrowAudio.currentTime = 0;
+                const playback = this.chickenCrowAudio.play();
+                if (playback && typeof playback.catch === 'function') playback.catch(() => this.playChickenCrowFallback());
+                return;
+            }
+        } catch (e) {}
+        this.playChickenCrowFallback();
+    }
+    playChickenCrowFallback() {
+        this.playTone(620, 'sawtooth', 0.22, 0.14, 930);
+        setTimeout(() => this.playTone(760, 'triangle', 0.34, 0.15, 420), 180);
     }
     playMonsterRoar() { this.playTone(105, 'sawtooth', 0.38, 0.2, 52); }
     playWin() {
@@ -2427,6 +2449,7 @@ class DuniaErrorEngine {
         this.openingCue2 = false;
         this.openingCue3 = false;
         this.openingCue4 = false;
+        this.openingDoorStarted = false;
         this.elapsedTime = 0;
         this.distanceRun = 0;
         this.timeScale = 1.0;
@@ -2447,12 +2470,13 @@ class DuniaErrorEngine {
             this.spawnObstacle(28 + i * 20);
         }
 
-        // OPENING SINEMATIK 5 DETIK: semua karakter diam, kamera mengunci kulkas.
+        // Hitung posisi monster sebelum mengambil shot agar kamera tidak mengarah ke titik dunia yang salah.
         this.monster.update(0, this.player.z, this.player.x, 1, false);
-        const fridgePos = this.monster.group.position;
+        const fridgePos = this.monster.group.position.clone();
+        // Shot dekat dari depan pintu kulkas; player berada di belakang kamera dan tidak menutupi kulkas.
         this.cameraCtrl.setCutsceneShot(
-            new THREE.Vector3(fridgePos.x + 3.8, 5.2, fridgePos.z + 7.5),
-            new THREE.Vector3(fridgePos.x, 2.5, fridgePos.z)
+            new THREE.Vector3(fridgePos.x + 3.2, 4.6, fridgePos.z + 6.4),
+            new THREE.Vector3(fridgePos.x, 2.35, fridgePos.z + 0.1)
         );
         this.ui.showHUD();
         this.audio.stopBGM();
@@ -2542,15 +2566,19 @@ class DuniaErrorEngine {
             }
             if (this.openingTimer >= 3 && !this.openingCue3) {
                 this.openingCue3 = true;
+                this.openingDoorStarted = true;
                 this.monster.openDoorAction();
-                if (this.monster.doorPivot) this.monster.doorPivot.rotation.y = -1.18;
                 this.cameraCtrl.shake(0.32, 0.55);
+            }
+            // Animasi pintu membuka perlahan selama 0,7 detik.
+            if (this.openingDoorStarted && this.monster.doorPivot && this.monster.type === 'fridge') {
+                const p = Math.max(0, Math.min(1, (this.openingTimer - 3) / 0.7));
+                const eased = p * p * (3 - 2 * p);
+                this.monster.doorPivot.rotation.y = -1.35 * eased;
             }
             if (this.openingTimer >= 4 && !this.openingCue4) {
                 this.openingCue4 = true;
-                const spoke = this.audio.speak('Kukuruyuk! Kukuruyuk!', 0.92, 1.55);
-                if (!spoke) this.audio.playChickenCrow();
-                else this.audio.playChickenCrow();
+                if (this.monster.type === 'fridge') this.audio.playChickenCrow();
             }
             this.cameraCtrl.update(rawDt, this.player, this.monster, this.state);
             if (this.openingTimer >= 5) {
