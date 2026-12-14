@@ -1,8 +1,8 @@
 {
-  "name": "Game Runner 3D",
-  "short_name": "Runner 3D",
-  "description": "Game endless runner 3D lingkungan kota.",
-  "start_url": "./",
+  "name": "DUNIA ERROR 3D",
+  "short_name": "DUNIA ERROR",
+  "description": "Game runner absurd 3D untuk Android dan YouTube Shorts.",
+  "start_url": "./Game2.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
