@@ -585,11 +585,28 @@ class AudioManager {
         this.playTone(520, 'square', 0.11, 0.16);
         setTimeout(() => this.playTone(780, 'square', 0.18, 0.16), 100);
     }
-    playWarningSiren() {
-        // Sirene pendek sebagai peringatan opening, tanpa teks.
-        [660, 880, 660, 990].forEach((freq, i) => {
-            setTimeout(() => this.playTone(freq, 'square', 0.16, 0.19), i * 190);
-        });
+    speak(text, rate = 1.08, pitch = 1.18) {
+        // Gunakan suara TTS perangkat/browser; fallback ke efek suara jika TTS tidak tersedia.
+        if (!this.enabled) return false;
+        if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false;
+        try {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'id-ID';
+            utterance.rate = rate;
+            utterance.pitch = pitch;
+            utterance.volume = 1;
+            const voices = window.speechSynthesis.getVoices();
+            const indoVoice = voices.find(v => /^id(-|_)/i.test(v.lang));
+            if (indoVoice) utterance.voice = indoVoice;
+            window.speechSynthesis.speak(utterance);
+            return true;
+        } catch (e) { return false; }
+    }
+    playChickenCrow() {
+        // Lapisan nada pendek untuk mempertegas suara kokok dari TTS.
+        this.playTone(620, 'sawtooth', 0.18, 0.12, 930);
+        setTimeout(() => this.playTone(760, 'triangle', 0.32, 0.13, 420), 180);
     }
     playMonsterRoar() { this.playTone(105, 'sawtooth', 0.38, 0.2, 52); }
     playWin() {
@@ -2405,7 +2422,11 @@ class DuniaErrorEngine {
     // Kontrol Sesi Permainan
     start() {
         this.audio.init();
-        this.state = 'PLAYING';
+        this.state = 'OPENING';
+        this.openingTimer = 0;
+        this.openingCue2 = false;
+        this.openingCue3 = false;
+        this.openingCue4 = false;
         this.elapsedTime = 0;
         this.distanceRun = 0;
         this.timeScale = 1.0;
@@ -2426,28 +2447,15 @@ class DuniaErrorEngine {
             this.spawnObstacle(28 + i * 20);
         }
 
-        // OPENING HOOK BERIRAMA: alarm suara menggantikan tulisan peringatan.
-        this.audio.playWarningSiren();
-        setTimeout(() => {
-            if (this.state !== 'PLAYING') return;
-            this.ui.showEventBanner('🧊 DETIK 2: PINTU KULKAS TERBUKA!');
-            this.monster.openDoorAction();
-            this.cameraCtrl.shake(0.42, 0.38);
-            this.replaySys.markHighlight('OPENING: PINTU KULKAS TERBUKA!');
-        }, 2000);
-
-        setTimeout(() => {
-            if (this.state !== 'PLAYING') return;
-            if (this.monster.type === 'fridge') {
-                this.ui.showEventBanner('🐔 DETIK 3: AYAM-AYAM KABUR!');
-                this.spawnFlyingChickens();
-                this.cameraCtrl.shake(0.28, 0.3);
-                this.replaySys.markHighlight('OPENING: AYAM TERBANG DARI KULKAS!');
-            }
-        }, 3000);
-
+        // OPENING SINEMATIK 5 DETIK: semua karakter diam, kamera mengunci kulkas.
+        this.monster.update(0, this.player.z, this.player.x, 1, false);
+        const fridgePos = this.monster.group.position;
+        this.cameraCtrl.setCutsceneShot(
+            new THREE.Vector3(fridgePos.x + 3.8, 5.2, fridgePos.z + 7.5),
+            new THREE.Vector3(fridgePos.x, 2.5, fridgePos.z)
+        );
         this.ui.showHUD();
-        this.audio.startBGM();
+        this.audio.stopBGM();
     }
 
     pause() {
@@ -2522,6 +2530,37 @@ class DuniaErrorEngine {
 
     update(rawDt) {
         const dt = rawDt * this.timeScale;
+
+        if (this.state === 'OPENING') {
+            this.openingTimer += rawDt;
+            // dt nol menjaga player dan monster tetap diam selama kamera dan pintu beranimasi.
+            this.monster.update(0, this.player.z, this.player.x, 1, false);
+            const fridgePos = this.monster.group.position;
+            if (this.openingTimer >= 2 && !this.openingCue2) {
+                this.openingCue2 = true;
+                this.audio.speak('Hayooo, kamu mau lari ke mana? Hahaha!', 1.02, 1.28);
+            }
+            if (this.openingTimer >= 3 && !this.openingCue3) {
+                this.openingCue3 = true;
+                this.monster.openDoorAction();
+                if (this.monster.doorPivot) this.monster.doorPivot.rotation.y = -1.18;
+                this.cameraCtrl.shake(0.32, 0.55);
+            }
+            if (this.openingTimer >= 4 && !this.openingCue4) {
+                this.openingCue4 = true;
+                const spoke = this.audio.speak('Kukuruyuk! Kukuruyuk!', 0.92, 1.55);
+                if (!spoke) this.audio.playChickenCrow();
+                else this.audio.playChickenCrow();
+            }
+            this.cameraCtrl.update(rawDt, this.player, this.monster, this.state);
+            if (this.openingTimer >= 5) {
+                this.state = 'PLAYING';
+                this.cameraCtrl.mode = 'GAMEPLAY';
+                this.audio.startBGM();
+                this.lastTime = performance.now();
+            }
+            return;
+        }
 
         if (this.state === 'CUTSCENE') {
             const done = this.cutsceneMgr.update(rawDt);
