@@ -516,9 +516,17 @@ class AudioManager {
         this.bgmInterval = null;
         this.bgmStep = 0;
         this.chickenCrowAudio = null;
+        this.monsterVoiceAudio = null;
     }
 
     init() {
+        // Muat rekaman suara monster AI saat pengguna mulai bermain.
+        if (!this.monsterVoiceAudio && typeof Audio !== 'undefined') {
+            this.monsterVoiceAudio = new Audio('https://v3b.fal.media/files/b/0ab664bd/Zq1GeODE8PvU6PzLXvmzC_output.mp3');
+            this.monsterVoiceAudio.preload = 'auto';
+            this.monsterVoiceAudio.volume = 1.0;
+            this.monsterVoiceAudio.load();
+        }
         // Muat rekaman kokok ayam public-domain saat tombol mulai ditekan.
         if (!this.chickenCrowAudio && typeof Audio !== 'undefined') {
             this.chickenCrowAudio = new Audio('https://upload.wikimedia.org/wikipedia/commons/c/c5/Small_rooster_crowing.ogg');
@@ -595,22 +603,13 @@ class AudioManager {
         this.playTone(520, 'square', 0.11, 0.16);
         setTimeout(() => this.playTone(780, 'square', 0.18, 0.16), 100);
     }
-    speak(text, rate = 0.88, pitch = 0.62) {
-        if (!this.enabled || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false;
+    playMonsterVoice() {
+        if (!this.enabled || !this.monsterVoiceAudio) return false;
         try {
-            const synth = window.speechSynthesis;
-            synth.cancel();
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = 'id-ID';
-            utterance.rate = rate;
-            utterance.pitch = pitch;
-            utterance.volume = 1;
-            const voices = synth.getVoices();
-            const indoVoices = voices.filter(v => /^id([-_]|$)/i.test(v.lang));
-            const maleVoice = indoVoices.find(v => /male|pria|laki|andrew|dimas|ardi/i.test(v.name));
-            if (maleVoice) utterance.voice = maleVoice;
-            else if (indoVoices.length) utterance.voice = indoVoices[0];
-            synth.speak(utterance);
+            this.monsterVoiceAudio.pause();
+            this.monsterVoiceAudio.currentTime = 0;
+            const playback = this.monsterVoiceAudio.play();
+            if (playback && typeof playback.catch === 'function') playback.catch(() => {});
             return true;
         } catch (e) { return false; }
     }
@@ -2567,7 +2566,7 @@ class DuniaErrorEngine {
             const fridgePos = this.monster.group.position;
             if (this.openingTimer >= 2 && !this.openingCue2) {
                 this.openingCue2 = true;
-                this.audio.speak('Hayooo, kamu mau lari ke mana? Hahaha!', 0.82, 0.5);
+                this.audio.playMonsterVoice();
             }
             if (this.openingTimer >= 3 && !this.openingCue3) {
                 this.openingCue3 = true;
