@@ -585,6 +585,12 @@ class AudioManager {
         this.playTone(520, 'square', 0.11, 0.16);
         setTimeout(() => this.playTone(780, 'square', 0.18, 0.16), 100);
     }
+    playWarningSiren() {
+        // Sirene pendek sebagai peringatan opening, tanpa teks.
+        [660, 880, 660, 990].forEach((freq, i) => {
+            setTimeout(() => this.playTone(freq, 'square', 0.16, 0.19), i * 190);
+        });
+    }
     playMonsterRoar() { this.playTone(105, 'sawtooth', 0.38, 0.2, 52); }
     playWin() {
         [523, 659, 784, 1046].forEach((n, i) => {
@@ -2420,8 +2426,8 @@ class DuniaErrorEngine {
             this.spawnObstacle(28 + i * 20);
         }
 
-        // OPENING HOOK BERIRAMA: kejutan dimulai pada detik ke-2.
-        this.ui.showEventBanner('🚨 ADA YANG BERGERAK DI BELAKANG!');
+        // OPENING HOOK BERIRAMA: alarm suara menggantikan tulisan peringatan.
+        this.audio.playWarningSiren();
         setTimeout(() => {
             if (this.state !== 'PLAYING') return;
             this.ui.showEventBanner('🧊 DETIK 2: PINTU KULKAS TERBUKA!');
