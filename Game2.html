@@ -3307,6 +3307,8 @@ class DuniaErrorEngine {
         this.particles = [];
         this.sceneryChunks = [];
         this.mapRoot = null;
+        this.mapChunks = [];
+        this.mapTileDepth = 0;
         this.forestSceneTemplate = null;
         this.mapLoadToken = 0;
         this.selectedMap = 'suburb';
@@ -3471,6 +3473,8 @@ class DuniaErrorEngine {
             this.scene.remove(this.mapRoot);
             this.mapRoot = null;
         }
+        this.mapChunks = [];
+        this.mapTileDepth = 0;
         this.sceneryChunks.forEach(chunk => { chunk.visible = true; });
         this.setArenaTheme(value);
         const status = document.getElementById('cc-map-status');
@@ -3505,6 +3509,8 @@ class DuniaErrorEngine {
             const tileCount = Math.ceil(300 / tileDepth) + 1;
             const worldWidth = size.x * scale;
             const root = new THREE.Group();
+            this.mapChunks = [];
+            this.mapTileDepth = tileDepth;
             root.name = 'DUNIA_ERROR_MAP_HUTAN_ANGKER';
 
             for (const side of [-1, 1]) {
@@ -3520,8 +3526,10 @@ class DuniaErrorEngine {
                         }
                     });
                     piece.add(model);
+                    piece.userData.mapSide = side;
                     piece.position.set(side * (6.8 + worldWidth * 0.5), 0, -70 + i * tileDepth);
                     root.add(piece);
+                    this.mapChunks.push(piece);
                 }
             }
 
@@ -4043,9 +4051,18 @@ class DuniaErrorEngine {
         this.lineRight.position.z = this.player.z + 90;
         this.grassMesh.position.z = this.player.z + 90;
 
-        for (const chunk of this.sceneryChunks) {
-            if (chunk.position.z < this.player.z - 22) {
-                chunk.position.z += 24 * 11.5;
+        if (this.selectedMap === 'forest' && this.mapChunks.length) {
+            const recycleDistance = this.mapTileDepth * (this.mapChunks.length / 2);
+            for (const chunk of this.mapChunks) {
+                if (chunk.position.z < this.player.z - 22) {
+                    chunk.position.z += recycleDistance;
+                }
+            }
+        } else {
+            for (const chunk of this.sceneryChunks) {
+                if (chunk.position.z < this.player.z - 22) {
+                    chunk.position.z += 24 * 11.5;
+                }
             }
         }
 
