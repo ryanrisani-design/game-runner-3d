@@ -1686,7 +1686,7 @@ class CameraController {
         const targetX = player.x * 0.55;
         // HIGH-ANGLE CHASE CAMERA: elevated and pulled back for a clearly top-down view of the track.
         const targetY = 17.0 + player.y * 0.22 + dangerZoom * 0.45 + (player.isGiant ? 1.8 : 0);
-        const targetZ = player.z + 18.0 + dangerZoom * 0.65;
+        const targetZ = player.z + 24.0 + dangerZoom * 0.65;
 
         this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 8);
         this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 6);
@@ -1699,7 +1699,7 @@ class CameraController {
         }
 
         // Keep the elevated camera flatter so character faces remain visible; frame both runners slightly higher on screen.
-        this.camera.lookAt(player.x * 0.42, 7.5 + player.y * 0.16, player.z + 10.0);
+        this.camera.lookAt(player.x * 0.42, 7.5 + player.y * 0.16, player.z + 16.0);
     }
 }
 
