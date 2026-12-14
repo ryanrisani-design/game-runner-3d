@@ -1684,9 +1684,9 @@ class CameraController {
         // Menghadap ke arah -Z sehingga pemain terlihat jelas di bawah & monster mengejar dari atas!
         const dangerZoom = monster.distanceBehind < 4.5 ? (4.5 - monster.distanceBehind) * 0.55 : 0;
         const targetX = player.x * 0.55;
-        // HIGH ANGLE CHASE CAMERA: posisi lebih tinggi dan lebih jauh untuk memperlihatkan area lintasan.
-        const targetY = 9.2 + player.y * 0.28 + dangerZoom + (player.isGiant ? 1.8 : 0);
-        const targetZ = player.z + 14.5 + dangerZoom * 1.1;
+        // HIGH-ANGLE CHASE CAMERA: elevated and pulled back for a clearly top-down view of the track.
+        const targetY = 17.0 + player.y * 0.22 + dangerZoom * 0.45 + (player.isGiant ? 1.8 : 0);
+        const targetZ = player.z + 18.0 + dangerZoom * 0.65;
 
         this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 8);
         this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 6);
@@ -1698,8 +1698,8 @@ class CameraController {
             this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
         }
 
-        // Sudut pandang lebih menunduk dari atas, tetap menjaga pemain dan monster di dalam frame.
-        this.camera.lookAt(player.x * 0.42, 1.85 + player.y * 0.22, player.z - 4.0);
+        // Aim slightly behind the runner so the player and pursuing monster remain framed from above.
+        this.camera.lookAt(player.x * 0.42, 1.55 + player.y * 0.16, player.z - 3.5);
     }
 }
 
@@ -1996,7 +1996,8 @@ class DuniaErrorEngine {
 
         const w = this.container.clientWidth || 360;
         const h = this.container.clientHeight || 640;
-        this.camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 140);
+        // Wider vertical coverage paired with the elevated chase-camera position.
+        this.camera = new THREE.PerspectiveCamera(65, w / h, 0.1, 180);
         this.cameraCtrl = new CameraController(this.camera);
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
