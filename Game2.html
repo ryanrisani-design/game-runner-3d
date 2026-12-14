@@ -2532,7 +2532,7 @@ class DuniaErrorEngine {
         this.replaySys.recordFrame(this.player, this.monster);
 
         if (this.autoBot) {
-            this.runAutoBotLogic();
+            this.runAutoBotLogic(dt);
         }
 
         // Geser Jalan & Lingkungan mengikuti +Z
@@ -2696,10 +2696,10 @@ class DuniaErrorEngine {
         this.ui.updateHUD(timeLeft, Math.floor(this.distanceRun), this.eventDirector.chaosLevel, this.monster.distanceBehind, this.player.dashCooldown, this.player.rig.data.dashCd);
     }
 
-    runAutoBotLogic() {
+    runAutoBotLogic(dt) {
         // AI membaca ancaman lebih awal, memilih jalur aman, lalu melakukan aksi
         // hanya saat perlu. Tidak lagi pindah jalur secara acak.
-        this.autoBotThinkTimer -= 1 / 60;
+        this.autoBotThinkTimer -= dt;
         if (this.autoBotThinkTimer > 0) return;
         this.autoBotThinkTimer = 0.16;
 
