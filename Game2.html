@@ -595,7 +595,7 @@ class AudioManager {
         this.playTone(520, 'square', 0.11, 0.16);
         setTimeout(() => this.playTone(780, 'square', 0.18, 0.16), 100);
     }
-    speak(text, rate = 1.02, pitch = 1.22) {
+    speak(text, rate = 0.88, pitch = 0.62) {
         if (!this.enabled || !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return false;
         try {
             const synth = window.speechSynthesis;
@@ -605,8 +605,11 @@ class AudioManager {
             utterance.rate = rate;
             utterance.pitch = pitch;
             utterance.volume = 1;
-            const indoVoice = synth.getVoices().find(v => /^id([-_]|$)/i.test(v.lang));
-            if (indoVoice) utterance.voice = indoVoice;
+            const voices = synth.getVoices();
+            const indoVoices = voices.filter(v => /^id([-_]|$)/i.test(v.lang));
+            const maleVoice = indoVoices.find(v => /male|pria|laki|andrew|dimas|ardi/i.test(v.name));
+            if (maleVoice) utterance.voice = maleVoice;
+            else if (indoVoices.length) utterance.voice = indoVoices[0];
             synth.speak(utterance);
             return true;
         } catch (e) { return false; }
@@ -2564,7 +2567,7 @@ class DuniaErrorEngine {
             const fridgePos = this.monster.group.position;
             if (this.openingTimer >= 2 && !this.openingCue2) {
                 this.openingCue2 = true;
-                this.audio.speak('Hayooo, kamu mau lari ke mana? Hahaha!', 1.02, 1.28);
+                this.audio.speak('Hayooo, kamu mau lari ke mana? Hahaha!', 0.82, 0.5);
             }
             if (this.openingTimer >= 3 && !this.openingCue3) {
                 this.openingCue3 = true;
