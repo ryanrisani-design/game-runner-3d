@@ -4356,11 +4356,11 @@ class DuniaErrorEngine {
                 const fps = Math.round(sample.frames * 1000 / sampleElapsed);
                 const info = this.renderer.info;
                 this.perfPanel.textContent =
-                    'DUNIA ERROR PERF\\n' +
-                    'FPS: ' + fps + ' | UPDATE: ' + sample.updateMs.toFixed(1) + 'ms\\n' +
-                    'RENDER: ' + sample.renderMs.toFixed(1) + 'ms\\n' +
-                    'DRAW CALLS: ' + info.render.calls + ' | TRIANGLES: ' + info.render.triangles + '\\n' +
-                    'GEOMETRIES: ' + info.memory.geometries + ' | TEXTURES: ' + info.memory.textures + '\\n' +
+                    'DUNIA ERROR PERF\n' +
+                    'FPS: ' + fps + ' | UPDATE: ' + sample.updateMs.toFixed(1) + 'ms\n' +
+                    'RENDER: ' + sample.renderMs.toFixed(1) + 'ms\n' +
+                    'DRAW CALLS: ' + info.render.calls + ' | TRIANGLES: ' + info.render.triangles + '\n' +
+                    'GEOMETRIES: ' + info.memory.geometries + ' | TEXTURES: ' + info.memory.textures + '\n' +
                     'SCENE ROOTS: ' + this.scene.children.length + ' | MAP CHUNKS: ' + this.mapChunks.length;
                 sample.frames = 0;
                 sample.startedAt = now;
