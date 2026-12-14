@@ -1205,6 +1205,7 @@ class AbsurdEventDirector {
         this.eventCooldown = 3.5;
         this.eventsTriggeredCount = 0;
         this.surpriseTriggered = false;
+        this.chaosMilestones = new Set();
     }
 
     reset() {
@@ -1213,6 +1214,7 @@ class AbsurdEventDirector {
         this.eventCooldown = 3.0;
         this.eventsTriggeredCount = 0;
         this.surpriseTriggered = false;
+        this.chaosMilestones.clear();
         this.clearVisualModifiers();
     }
 
@@ -1296,6 +1298,19 @@ class AbsurdEventDirector {
     update(dt, elapsedTime, maxDuration) {
         this.chaosLevel = Math.min(10, 1 + Math.floor(elapsedTime / 6));
 
+        // Beat terarah membuat eskalasi terasa jelas, bukan hanya angka level.
+        const chaosBeats = [
+            { level: 3, id: 'giant_duck' },
+            { level: 5, id: 'sky_hammers' },
+            { level: 8, id: 'fridge_chickens' }
+        ];
+        for (const beat of chaosBeats) {
+            if (this.chaosLevel >= beat.level && !this.chaosMilestones.has(beat.level)) {
+                this.chaosMilestones.add(beat.level);
+                this.triggerEvent(beat.id);
+            }
+        }
+
         // Kejutan besar menjelang akhir sesi
         if (!this.surpriseTriggered && maxDuration < 900 && (maxDuration - elapsedTime) <= 7.5 && (maxDuration - elapsedTime) > 6.5) {
             this.surpriseTriggered = true;
@@ -1320,7 +1335,7 @@ class AbsurdEventDirector {
                 const chosen = candidates[Math.floor(Math.random() * candidates.length)];
                 this.triggerEvent(chosen.id);
             }
-            this.eventCooldown = Math.max(3.2, 5.8 - this.chaosLevel * 0.28);
+            this.eventCooldown = Math.max(2.6, 5.8 - this.chaosLevel * 0.34);
         }
     }
 
@@ -1862,7 +1877,7 @@ class AutoReplaySystem {
     constructor(game) {
         this.game = game;
         this.buffer = [];
-        this.maxFrames = 180; // ~3 detik terakhir pada 60fps
+        this.maxFrames = 240; // ~4 detik terakhir pada 60fps
         this.isPlaying = false;
         this.playbackIndex = 0;
         this.playbackTimer = 0;
@@ -2465,6 +2480,11 @@ class DuniaErrorEngine {
         if (typeof this.options.onGameOver === 'function') {
             this.options.onGameOver({ isWin, score, time: this.elapsedTime });
         }
+
+        // Auto Replay langsung memutar momen terakhir setelah ending, lalu kembali ke hasil.
+        if (this.replaySys && this.replaySys.startReplay()) {
+            this.state = 'REPLAY';
+        }
     }
 
     destroy() {
@@ -2698,67 +2718,90 @@ class DuniaErrorEngine {
     }
 
     runAutoBotLogic(dt) {
-        // AI membaca ancaman lebih awal, memilih jalur aman, lalu melakukan aksi
-        // hanya saat perlu. Tidak lagi pindah jalur secara acak.
+        // Perencana jalur: nilai ancaman berdasarkan posisi saat pemain tiba,
+        // bukan hanya posisi rintangan pada frame sekarang.
         this.autoBotThinkTimer -= dt;
         if (this.autoBotThinkTimer > 0) return;
-        this.autoBotThinkTimer = 0.16;
+        this.autoBotThinkTimer = 0.12;
 
         const player = this.player;
-        const laneX = player.lanes;
+        const lanes = player.lanes;
         const currentLane = player.currentLane;
-        const threats = this.obstacles
-            .filter(obs => !obs.hit)
-            .map(obs => ({
-                obs,
-                dz: obs.mesh.position.z - player.z,
-                x: obs.mesh.position.x
-            }))
-            .filter(item => item.dz > 1.2 && item.dz < 16);
+        const runSpeed = Math.max(12, player.speed || 21);
+        const threats = [];
 
-        const laneRisk = [0, 1, 2].map((lane) => {
-            let risk = 0;
-            for (const item of threats) {
-                const dx = Math.abs(item.x - laneX[lane]);
-                if (dx > 1.75) continue;
-                const urgency = Math.max(0, 1 - Math.abs(item.dz - 6.2) / 10);
-                risk += (item.obs.requireSlide ? 8 : 10) * urgency;
-                if (item.obs.type === 'moving_wall' || item.obs.type === 'cartoon_car') risk += 2.5 * urgency;
+        this.obstacles.forEach((obs, index) => {
+            if (obs.hit) return;
+            const dz = obs.mesh.position.z - player.z;
+            if (dz <= 1.1 || dz >= 19) return;
+
+            const eta = dz / runSpeed;
+            let predictedX = obs.mesh.position.x;
+
+            // Prediksi posisi bahaya yang bergerak ketika mencapai garis pemain.
+            if (obs.type === 'moving_wall') {
+                predictedX = Math.sin((this.elapsedTime + eta) * 2.6 + index) * 3.2;
+            } else if (obs.type === 'cartoon_car') {
+                const vx = obs.extra && Number.isFinite(obs.extra.vx) ? obs.extra.vx : 0;
+                let futureX = predictedX + vx * eta;
+                // Mobil memantul pada batas jalan, jadi prediksi tidak keluar arena.
+                while (futureX > 4.2 || futureX < -4.2) {
+                    if (futureX > 4.2) futureX = 8.4 - futureX;
+                    if (futureX < -4.2) futureX = -8.4 - futureX;
+                }
+                predictedX = futureX;
+            } else if (obs.type === 'rolling_ball') {
+                predictedX += (obs.extra && Number.isFinite(obs.extra.vx) ? obs.extra.vx : 0) * eta;
             }
-            // Sedikit bias agar AI tidak zig-zag tanpa alasan.
-            risk += Math.abs(lane - currentLane) * 0.7;
-            return risk;
+
+            threats.push({ obs, dz, eta, x: predictedX, index });
+        });
+
+        const laneScores = lanes.map((laneX, lane) => {
+            let score = Math.abs(lane - currentLane) * 0.85;
+            for (const threat of threats) {
+                const dx = Math.abs(threat.x - laneX);
+                if (dx > 1.85) continue;
+                const urgency = Math.max(0.12, 1 - threat.dz / 21);
+                const severity = threat.obs.requireSlide ? 9 : 10;
+                const movingBonus = ['moving_wall', 'cartoon_car', 'rolling_ball', 'swing_hammer'].includes(threat.obs.type) ? 2.8 : 0;
+                // Ancaman dekat lebih berat; ancaman jauh tetap dipertimbangkan sebagai rencana berikutnya.
+                score += (severity + movingBonus) * urgency;
+            }
+            return score;
         });
 
         const currentThreat = threats
-            .filter(item => Math.abs(item.x - player.x) < 1.85)
+            .filter(t => Math.abs(t.x - player.x) < 1.9)
             .sort((a, b) => a.dz - b.dz)[0];
 
-        const safestLane = laneRisk.indexOf(Math.min(...laneRisk));
-        const currentRisk = laneRisk[currentLane];
-        if (safestLane !== currentLane && currentThreat && currentThreat.dz < 13 &&
-            laneRisk[safestLane] + 1.1 < currentRisk) {
+        const safestLane = laneScores.indexOf(Math.min(...laneScores));
+        const currentScore = laneScores[currentLane];
+        const shouldChangeLane = safestLane !== currentLane &&
+            currentThreat && currentThreat.dz < 15 &&
+            laneScores[safestLane] + 1.25 < currentScore;
+
+        if (shouldChangeLane) {
             player.currentLane = safestLane;
             return;
         }
 
-        if (!currentThreat || currentThreat.dz > 9.5) return;
+        if (!currentThreat || currentThreat.dz > 10.5) return;
         const obstacle = currentThreat.obs;
 
-        // Rintangan yang harus dilewati dengan merunduk.
+        // Atur aksi sesuai jenis rintangan dan waktu tabrakan.
         if (obstacle.requireSlide) {
-            if (player.isGrounded && player.slideTimer <= 0.08) player.slide();
+            if (player.isGrounded && player.slideTimer <= 0.08 && currentThreat.dz < 8.5) player.slide();
             return;
         }
 
-        // Jika jalur lain tidak lebih aman, lompat untuk menghindari rintangan rendah.
-        if (obstacle.height <= 1.65 && player.isGrounded && currentThreat.dz < 7.5) {
+        if (obstacle.height <= 1.75 && player.isGrounded && currentThreat.dz < 8.2) {
             player.jump();
             return;
         }
 
-        // Dash menjadi opsi darurat saat tidak ada jalur aman.
-        if (currentThreat.dz < 5.2 && safestLane === currentLane && player.dashCooldown <= 0) {
+        // Dash hanya dipakai sebagai penyelamat, bukan dibuang untuk ancaman jauh.
+        if (currentThreat.dz < 5.8 && safestLane === currentLane && player.dashCooldown <= 0) {
             player.dash();
         }
     }
