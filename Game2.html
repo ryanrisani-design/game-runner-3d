@@ -1684,8 +1684,9 @@ class CameraController {
         // Menghadap ke arah -Z sehingga pemain terlihat jelas di bawah & monster mengejar dari atas!
         const dangerZoom = monster.distanceBehind < 4.5 ? (4.5 - monster.distanceBehind) * 0.55 : 0;
         const targetX = player.x * 0.55;
-        const targetY = 5.6 + player.y * 0.35 + dangerZoom + (player.isGiant ? 1.8 : 0);
-        const targetZ = player.z + 10.6 + dangerZoom * 1.2;
+        // Kamera sedikit lebih tinggi dan mundur agar karakter, monster, serta rintangan terbaca.
+        const targetY = 6.35 + player.y * 0.28 + dangerZoom + (player.isGiant ? 1.8 : 0);
+        const targetZ = player.z + 12.2 + dangerZoom * 1.1;
 
         this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 8);
         this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 6);
@@ -1698,7 +1699,7 @@ class CameraController {
         }
 
         // Titik pandang sedikit di belakang pemain agar tubuh pemain & monster terlihat seimbang
-        this.camera.lookAt(player.x * 0.45, 1.8 + player.y * 0.25, player.z - 2.6);
+        this.camera.lookAt(player.x * 0.42, 1.65 + player.y * 0.22, player.z - 3.4);
     }
 }
 
@@ -1962,6 +1963,7 @@ class DuniaErrorEngine {
         this.elapsedTime = 0;
         this.distanceRun = 0;
         this.autoBot = false;
+        this.autoBotThinkTimer = 0;
         this.timeScale = 1.0;
         this.animFrameId = null;
         this.lastTime = 0;
@@ -2390,6 +2392,7 @@ class DuniaErrorEngine {
         this.eventDirector.reset();
         this.cutsceneMgr.stop();
         this.replaySys.reset();
+        this.autoBotThinkTimer = 0;
 
         this.obstacles.forEach(o => this.scene.remove(o.mesh));
         this.obstacles = [];
@@ -2401,11 +2404,13 @@ class DuniaErrorEngine {
             this.spawnObstacle(28 + i * 20);
         }
 
-        // Pembukaan langsung menarik perhatian untuk Shorts
+        // OPENING HOOK: ancaman langsung terlihat sejak detik pertama.
+        this.ui.showEventBanner('🚨 KULKAS MENGAMUK! JANGAN SAMPAI TERTANGKAP!');
         setTimeout(() => {
             if (this.state === 'PLAYING') {
                 this.monster.openDoorAction();
-                this.cameraCtrl.shake(0.3, 0.3);
+                this.cameraCtrl.shake(0.42, 0.38);
+                this.replaySys.markHighlight('OPENING: KULKAS MENGAMUK!');
             }
         }, 500);
 
@@ -2692,18 +2697,68 @@ class DuniaErrorEngine {
     }
 
     runAutoBotLogic() {
-        for (const obs of this.obstacles) {
-            const dz = obs.mesh.position.z - this.player.z;
-            if (dz > 2 && dz < 11 && Math.abs(obs.mesh.position.x - this.player.x) < 1.6 && !obs.hit) {
-                if (obs.requireSlide) {
-                    this.player.slide();
-                } else if (this.player.currentLane === 1) {
-                    Math.random() < 0.5 ? this.player.moveLeft() : this.player.moveRight();
-                } else {
-                    this.player.currentLane = 1;
-                }
-                break;
+        // AI membaca ancaman lebih awal, memilih jalur aman, lalu melakukan aksi
+        // hanya saat perlu. Tidak lagi pindah jalur secara acak.
+        this.autoBotThinkTimer -= 1 / 60;
+        if (this.autoBotThinkTimer > 0) return;
+        this.autoBotThinkTimer = 0.16;
+
+        const player = this.player;
+        const laneX = player.lanes;
+        const currentLane = player.currentLane;
+        const threats = this.obstacles
+            .filter(obs => !obs.hit)
+            .map(obs => ({
+                obs,
+                dz: obs.mesh.position.z - player.z,
+                x: obs.mesh.position.x
+            }))
+            .filter(item => item.dz > 1.2 && item.dz < 16);
+
+        const laneRisk = [0, 1, 2].map((lane) => {
+            let risk = 0;
+            for (const item of threats) {
+                const dx = Math.abs(item.x - laneX[lane]);
+                if (dx > 1.75) continue;
+                const urgency = Math.max(0, 1 - Math.abs(item.dz - 6.2) / 10);
+                risk += (item.obs.requireSlide ? 8 : 10) * urgency;
+                if (item.obs.type === 'moving_wall' || item.obs.type === 'cartoon_car') risk += 2.5 * urgency;
             }
+            // Sedikit bias agar AI tidak zig-zag tanpa alasan.
+            risk += Math.abs(lane - currentLane) * 0.7;
+            return risk;
+        });
+
+        const currentThreat = threats
+            .filter(item => Math.abs(item.x - player.x) < 1.85)
+            .sort((a, b) => a.dz - b.dz)[0];
+
+        const safestLane = laneRisk.indexOf(Math.min(...laneRisk));
+        const currentRisk = laneRisk[currentLane];
+        if (safestLane !== currentLane && currentThreat && currentThreat.dz < 13 &&
+            laneRisk[safestLane] + 1.1 < currentRisk) {
+            player.currentLane = safestLane;
+            return;
+        }
+
+        if (!currentThreat || currentThreat.dz > 9.5) return;
+        const obstacle = currentThreat.obs;
+
+        // Rintangan yang harus dilewati dengan merunduk.
+        if (obstacle.requireSlide) {
+            if (player.isGrounded && player.slideTimer <= 0.08) player.slide();
+            return;
+        }
+
+        // Jika jalur lain tidak lebih aman, lompat untuk menghindari rintangan rendah.
+        if (obstacle.height <= 1.65 && player.isGrounded && currentThreat.dz < 7.5) {
+            player.jump();
+            return;
+        }
+
+        // Dash menjadi opsi darurat saat tidak ada jalur aman.
+        if (currentThreat.dz < 5.2 && safestLane === currentLane && player.dashCooldown <= 0) {
+            player.dash();
         }
     }
 
