@@ -10,6 +10,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 untuk rendering 3D Stylized Cartoon -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <!-- Google Fonts: Fredoka -->
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -252,11 +253,27 @@
             <div class="flex justify-between items-center">
                 <span class="text-gray-300 font-semibold">Pilih Arena:</span>
                 <select id="cc-arena-theme" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
-                    <option value="suburb">🏘️ Kota Kartun Cerah</option>
-                    <option value="sunset">🌇 Senja Pelangi</option>
-                    <option value="candy">🍭 Dunia Permen</option>
+                    <optgroup label="ARENA BAWAAN">
+                        <option value="suburb">🏘️ Kota Kartun Cerah</option>
+                        <option value="sunset">🌇 Senja Pelangi</option>
+                        <option value="candy">🍭 Dunia Permen</option>
+                    </optgroup>
+                    <optgroup label="MAP DUNIA ERROR">
+                        <option value="forest">🌲 Map 1 — Hutan Angker</option>
+                        <option value="slot2" disabled>🔒 Map 2 — Kosong</option>
+                        <option value="slot3" disabled>🔒 Map 3 — Kosong</option>
+                        <option value="slot4" disabled>🔒 Map 4 — Kosong</option>
+                        <option value="slot5" disabled>🔒 Map 5 — Kosong</option>
+                        <option value="slot6" disabled>🔒 Map 6 — Kosong</option>
+                        <option value="slot7" disabled>🔒 Map 7 — Kosong</option>
+                        <option value="slot8" disabled>🔒 Map 8 — Kosong</option>
+                        <option value="slot9" disabled>🔒 Map 9 — Kosong</option>
+                        <option value="slot10" disabled>🔒 Map 10 — Kosong</option>
+                        <option value="slot11" disabled>🔒 Map 11 — Kosong</option>
+                    </optgroup>
                 </select>
             </div>
+            <div id="cc-map-status" class="text-[10px] text-emerald-300 font-semibold pl-1">🌍 Arena bawaan aktif</div>
             <div class="flex justify-between items-center">
                 <span class="text-gray-300 font-semibold">Kesulitan / Agresi:</span>
                 <select id="cc-difficulty" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
@@ -3289,6 +3306,10 @@ class DuniaErrorEngine {
         this.obstacles = [];
         this.particles = [];
         this.sceneryChunks = [];
+        this.mapRoot = null;
+        this.forestSceneTemplate = null;
+        this.mapLoadToken = 0;
+        this.selectedMap = 'suburb';
         this.specialProps = [];
         this.boundListeners = [];
 
@@ -3347,6 +3368,7 @@ class DuniaErrorEngine {
 
         this.setupUI();
         this.setupInputs();
+        this.selectArena('suburb');
 
         const resizeHandler = () => this.onResize();
         window.addEventListener('resize', resizeHandler);
@@ -3427,6 +3449,126 @@ class DuniaErrorEngine {
             this.scene.add(propGroup);
             this.sceneryChunks.push(propGroup);
         }
+    }
+
+    setArena(value) {
+        if (value === 'forest') {
+            this.selectedMap = 'forest';
+            this.loadForestMap();
+            return;
+        }
+
+        if (value === 'slot2' || /^slot([3-9]|10|11)$/.test(value)) {
+            const select = document.getElementById('cc-arena-theme');
+            select.value = this.selectedMap === 'forest' ? 'forest' : 'suburb';
+            return;
+        }
+
+        this.selectedMap = value;
+        this.mapLoadToken++;
+        if (this.mapRoot) {
+            this.scene.remove(this.mapRoot);
+            this.mapRoot.traverse(obj => {
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                    mats.forEach(mat => mat.dispose());
+                }
+            });
+            this.mapRoot = null;
+        }
+        this.sceneryChunks.forEach(chunk => { chunk.visible = true; });
+        this.setArenaTheme(value);
+        const status = document.getElementById('cc-map-status');
+        if (status) status.textContent = '🌍 Arena bawaan aktif — jalan dan gameplay tetap';
+    }
+
+    loadForestMap() {
+        const status = document.getElementById('cc-map-status');
+        const token = ++this.mapLoadToken;
+        this.sceneryChunks.forEach(chunk => { chunk.visible = false; });
+        this.setArenaTheme('suburb');
+        if (status) status.textContent = '⏳ Memuat Hutan Angker...';
+
+        const applyForest = (template) => {
+            if (token !== this.mapLoadToken || this.selectedMap !== 'forest') return;
+            if (this.mapRoot) this.scene.remove(this.mapRoot);
+
+            const bounds = new THREE.Box3().setFromObject(template);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            bounds.getSize(size);
+            bounds.getCenter(center);
+            if (!Number.isFinite(size.x) || !Number.isFinite(size.z) || size.x < 0.01 || size.z < 0.01) {
+                if (status) status.textContent = '⚠️ Model map tidak memiliki ukuran yang valid';
+                return;
+            }
+
+            // Skala dan pengulangan hanya untuk lingkungan di sisi jalan.
+            // Jalan aspal, trotoar, marka, rintangan, dan jalur lari tidak disentuh.
+            const scale = Math.min(44 / size.x, 280 / size.z);
+            const tileDepth = Math.max(18, size.z * scale);
+            const tileCount = Math.ceil(300 / tileDepth) + 1;
+            const worldWidth = size.x * scale;
+            const root = new THREE.Group();
+            root.name = 'DUNIA_ERROR_MAP_HUTAN_ANGKER';
+
+            for (const side of [-1, 1]) {
+                for (let i = 0; i < tileCount; i++) {
+                    const piece = new THREE.Group();
+                    const model = template.clone(true);
+                    model.scale.set(scale * side, scale, scale);
+                    model.position.set(-center.x * scale * side, -bounds.min.y * scale, -center.z * scale);
+                    model.traverse(obj => {
+                        if (obj.isMesh) {
+                            obj.castShadow = true;
+                            obj.receiveShadow = true;
+                        }
+                    });
+                    piece.add(model);
+                    piece.position.set(side * (6.8 + worldWidth * 0.5), 0, -70 + i * tileDepth);
+                    root.add(piece);
+                }
+            }
+
+            this.mapRoot = root;
+            this.scene.add(root);
+            if (status) status.textContent = '🌲 Hutan Angker aktif — jalan asli tetap digunakan';
+        };
+
+        if (this.forestSceneTemplate) {
+            applyForest(this.forestSceneTemplate);
+            return;
+        }
+        if (!window.THREE || !THREE.GLTFLoader) {
+            if (status) status.textContent = '⚠️ Loader 3D belum tersedia. Periksa koneksi internet.';
+            this.sceneryChunks.forEach(chunk => { chunk.visible = true; });
+            return;
+        }
+
+        const loader = new THREE.GLTFLoader();
+        loader.load(
+            './assets/hutan_angker_dunia_error.glb',
+            gltf => {
+                this.forestSceneTemplate = gltf.scene;
+                applyForest(this.forestSceneTemplate);
+            },
+            event => {
+                if (status && event.total > 0) {
+                    status.textContent = '⏳ Memuat Hutan Angker ' + Math.round(event.loaded / event.total * 100) + '%';
+                }
+            },
+            error => {
+                console.error('Gagal memuat Hutan Angker:', error);
+                if (token === this.mapLoadToken) {
+                    this.sceneryChunks.forEach(chunk => { chunk.visible = true; });
+                    this.selectedMap = 'suburb';
+                    const select = document.getElementById('cc-arena-theme');
+                    if (select) select.value = 'suburb';
+                    if (status) status.textContent = '⚠️ Map gagal dimuat — kembali ke Kota Kartun';
+                }
+            }
+        );
     }
 
     setArenaTheme(theme) {
@@ -4378,7 +4520,7 @@ class DuniaErrorEngine {
             this.eventDirector.eventCooldown = 0.1;
         };
         document.getElementById('cc-monster-type').onchange = (e) => this.selectMonsterType(e.target.value);
-        document.getElementById('cc-arena-theme').onchange = (e) => this.setArenaTheme(e.target.value);
+        document.getElementById('cc-arena-theme').onchange = (e) => this.setArena(e.target.value);
         document.getElementById('cc-difficulty').onchange = (e) => { this.monster.aggressiveness = parseFloat(e.target.value); };
         document.getElementById('cc-duration').onchange = (e) => { this.maxDuration = parseInt(e.target.value, 10); };
 
