@@ -3340,9 +3340,10 @@ class DuniaErrorEngine {
         this.camera = new THREE.PerspectiveCamera(65, w / h, 0.1, 180);
         this.cameraCtrl = new CameraController(this.camera);
 
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        // Optimasi Android: kurangi beban pixel fill-rate tanpa mengubah ukuran viewport game.
+        this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
         this.renderer.setSize(w, h);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -3507,15 +3508,16 @@ class DuniaErrorEngine {
                 return;
             }
 
-            // Skala dan pengulangan hanya untuk lingkungan di sisi jalan.
-            // Jalan aspal, trotoar, marka, rintangan, dan jalur lari tidak disentuh.
-            const scale = Math.min(44 / size.x, 280 / size.z);
+            // Hutan dibuat dalam segmen lebih panjang dan overlap tipis agar sambungan
+            // tidak tampak seperti potongan. Jalan dan gameplay tetap memakai dunia asli.
+            const scale = Math.min(44 / size.x, 180 / size.z);
             const tileDepth = Math.max(18, size.z * scale);
-            const tileCount = Math.ceil(300 / tileDepth) + 1;
+            const tileStep = tileDepth * 0.94;
+            const tileCount = Math.ceil(620 / tileStep) + 2;
             const worldWidth = size.x * scale;
             const root = new THREE.Group();
             this.mapChunks = [];
-            this.mapTileDepth = tileDepth;
+            this.mapTileDepth = tileStep;
             root.name = 'DUNIA_ERROR_MAP_HUTAN_ANGKER';
 
             for (const side of [-1, 1]) {
@@ -3526,13 +3528,14 @@ class DuniaErrorEngine {
                     model.position.set(-center.x * scale * side, -bounds.min.y * scale, -center.z * scale);
                     model.traverse(obj => {
                         if (obj.isMesh) {
-                            obj.castShadow = true;
-                            obj.receiveShadow = true;
+                            // GLB scenery tidak melempar/menerima shadow; hemat GPU Android.
+                            obj.castShadow = false;
+                            obj.receiveShadow = false;
                         }
                     });
                     piece.add(model);
                     piece.userData.mapSide = side;
-                    piece.position.set(side * (6.8 + worldWidth * 0.5), 0, -70 + i * tileDepth);
+                    piece.position.set(side * (6.8 + worldWidth * 0.5), 0, -90 + i * tileStep);
                     root.add(piece);
                     this.mapChunks.push(piece);
                 }
