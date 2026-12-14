@@ -1,8 +1,9 @@
-const CACHE_NAME = "runner-3d-v1";
+const CACHE_NAME = "dunia-error-3d-v2";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
+  "./Game2.html",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
