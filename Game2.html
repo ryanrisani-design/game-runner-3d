@@ -3815,6 +3815,10 @@ class DuniaErrorEngine {
             this.openingTimer += rawDt;
             // dt nol menjaga player dan monster tetap diam selama kamera dan pintu beranimasi.
             this.monster.update(0, this.player.z, this.player.x, 1, false);
+            // Fridge Fiend mulai dengan rahang tertutup, lalu membuka tepat pada cue detik ke-3.
+            if (this.monster.type === 'fridgefiend' && this.openingTimer < 3 && this.monster.doorPivot) {
+                this.monster.doorPivot.rotation.y = 0;
+            }
             const fridgePos = this.monster.group.position;
             if (this.openingTimer >= 2 && !this.openingCue2) {
                 this.openingCue2 = true;
@@ -3830,7 +3834,7 @@ class DuniaErrorEngine {
             if (this.openingDoorStarted && this.monster.doorPivot && ['fridge', 'fridgefiend'].includes(this.monster.type)) {
                 const p = Math.max(0, Math.min(1, (this.openingTimer - 3) / 0.7));
                 const eased = p * p * (3 - 2 * p);
-                this.monster.doorPivot.rotation.y = -1.35 * eased;
+                this.monster.doorPivot.rotation.y = this.monster.type === 'fridgefiend' ? (-Math.PI * 0.65 * eased) : (-1.35 * eased);
             }
             if (this.openingTimer >= 4 && !this.openingCue4) {
                 this.openingCue4 = true;
