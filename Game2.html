@@ -2420,15 +2420,25 @@ class DuniaErrorEngine {
             this.spawnObstacle(28 + i * 20);
         }
 
-        // OPENING HOOK: ancaman langsung terlihat sejak detik pertama.
-        this.ui.showEventBanner('🚨 KULKAS MENGAMUK! JANGAN SAMPAI TERTANGKAP!');
+        // OPENING HOOK BERIRAMA: kejutan dimulai pada detik ke-2.
+        this.ui.showEventBanner('🚨 ADA YANG BERGERAK DI BELAKANG!');
         setTimeout(() => {
-            if (this.state === 'PLAYING') {
-                this.monster.openDoorAction();
-                this.cameraCtrl.shake(0.42, 0.38);
-                this.replaySys.markHighlight('OPENING: KULKAS MENGAMUK!');
+            if (this.state !== 'PLAYING') return;
+            this.ui.showEventBanner('🧊 DETIK 2: PINTU KULKAS TERBUKA!');
+            this.monster.openDoorAction();
+            this.cameraCtrl.shake(0.42, 0.38);
+            this.replaySys.markHighlight('OPENING: PINTU KULKAS TERBUKA!');
+        }, 2000);
+
+        setTimeout(() => {
+            if (this.state !== 'PLAYING') return;
+            if (this.monster.type === 'fridge') {
+                this.ui.showEventBanner('🐔 DETIK 3: AYAM-AYAM KABUR!');
+                this.spawnFlyingChickens();
+                this.cameraCtrl.shake(0.28, 0.3);
+                this.replaySys.markHighlight('OPENING: AYAM TERBANG DARI KULKAS!');
             }
-        }, 500);
+        }, 3000);
 
         this.ui.showHUD();
         this.audio.startBGM();
