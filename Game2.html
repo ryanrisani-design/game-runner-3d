@@ -3467,14 +3467,8 @@ class DuniaErrorEngine {
         this.selectedMap = value;
         this.mapLoadToken++;
         if (this.mapRoot) {
+            // Geometri/material GLB dipakai bersama template agar map bisa dipilih ulang.
             this.scene.remove(this.mapRoot);
-            this.mapRoot.traverse(obj => {
-                if (obj.geometry) obj.geometry.dispose();
-                if (obj.material) {
-                    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                    mats.forEach(mat => mat.dispose());
-                }
-            });
             this.mapRoot = null;
         }
         this.sceneryChunks.forEach(chunk => { chunk.visible = true; });
