@@ -244,6 +244,7 @@
                 <span class="text-gray-300 font-semibold">Pilih Monster:</span>
                 <select id="cc-monster-type" class="bg-slate-800 border border-white/20 rounded-lg px-2 py-1 text-white font-bold">
                     <option value="fridge">🧊 Kulkas Berkaki</option>
+                    <option value="fridgefiend">👹 Fridge Fiend Organik</option>
                     <option value="burger">🍔 Burger Raksasa</option>
                     <option value="vacuum">🛸 Penyedot Debu Turbo</option>
                 </select>
@@ -898,6 +899,1177 @@ class CharacterSystem {
 // ----------------------------------------------------------------------------
 // 3. MONSTER AI: 3 MONSTER BERBEDA (Kulkas Kaki, Burger Raksasa, Penyedot Debu)
 // ----------------------------------------------------------------------------
+// MONSTER ORGANIK: fungsi sculpt dan tekstur asli dari file Monster Kulkas 3D Sculpt
+function pseudoNoise3D(x, y, z) {
+            const n1 = Math.sin(x * 1.7 + Math.cos(y * 2.3 + z * 1.9));
+            const n2 = Math.cos(y * 3.1 + Math.sin(z * 2.7 - x * 2.1));
+            const n3 = Math.sin(z * 4.3 + x * 3.7 + y * 1.3);
+            return (n1 * 0.5 + n2 * 0.3 + n3 * 0.2);
+        }
+
+        function fbmNoise(x, y, z, octaves = 3) {
+            let value = 0;
+            let amp = 0.5;
+            let freq = 1.0;
+            for (let i = 0; i < octaves; i++) {
+                value += amp * pseudoNoise3D(x * freq, y * freq, z * freq);
+                freq *= 2.05;
+                amp *= 0.5;
+            }
+            return value;
+        }
+
+        /**
+         * Menghasilkan tekstur kanvas prosedural (Albedo, Bump/Roughness)
+         * untuk permukaan kulkas berkarat/organik, lidah berpapila, dan kulit kaki berbulu.
+         */
+        function createProceduralTextures() {
+            // 1. Tekstur Kulkas Tua Mint-Teal dengan Karat, Goresan, dan Pori Organik
+            const fridgeCanvas = document.createElement('canvas');
+            fridgeCanvas.width = 512;
+            fridgeCanvas.height = 512;
+            const fCtx = fridgeCanvas.getContext('2d');
+
+            const fridgeBump = document.createElement('canvas');
+            fridgeBump.width = 512;
+            fridgeBump.height = 512;
+            const fbCtx = fridgeBump.getContext('2d');
+
+            // Base vintage mint-teal gradient
+            const grad = fCtx.createLinearGradient(0, 0, 512, 512);
+            grad.addColorStop(0, '#5ea89c');
+            grad.addColorStop(0.5, '#4c8f85');
+            grad.addColorStop(1, '#396e67');
+            fCtx.fillStyle = grad;
+            fCtx.fillRect(0, 0, 512, 512);
+
+            fbCtx.fillStyle = '#808080';
+            fbCtx.fillRect(0, 0, 512, 512);
+
+            // Tambahkan bercak organik, karat, dan kerutan cat mengelupas
+            for (let i = 0; i < 1800; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const r = 2 + Math.random() * 18;
+                const isRust = Math.random() > 0.72;
+
+                fCtx.beginPath();
+                fCtx.arc(x, y, r, 0, Math.PI * 2);
+                if (isRust) {
+                    fCtx.fillStyle = `rgba(${90 + Math.random()*50}, ${42 + Math.random()*25}, 24, ${0.08 + Math.random()*0.18})`;
+                } else {
+                    fCtx.fillStyle = `rgba(140, 210, 195, ${0.05 + Math.random()*0.1})`;
+                }
+                fCtx.fill();
+
+                // Bump detail
+                fbCtx.beginPath();
+                fbCtx.arc(x, y, r * 0.8, 0, Math.PI * 2);
+                const bVal = isRust ? 60 : 165;
+                fbCtx.fillStyle = `rgba(${bVal}, ${bVal}, ${bVal}, 0.15)`;
+                fbCtx.fill();
+            }
+
+            // Goresan dan urat kerutan
+            for (let i = 0; i < 140; i++) {
+                fCtx.strokeStyle = `rgba(30, 45, 42, ${0.15 + Math.random()*0.25})`;
+                fCtx.lineWidth = 1 + Math.random() * 2.5;
+                fbCtx.strokeStyle = `rgba(40, 40, 40, 0.35)`;
+                fbCtx.lineWidth = 2;
+
+                fCtx.beginPath();
+                fbCtx.beginPath();
+                let sx = Math.random() * 512;
+                let sy = Math.random() * 512;
+                fCtx.moveTo(sx, sy);
+                fbCtx.moveTo(sx, sy);
+                for (let s = 0; s < 5; s++) {
+                    sx += (Math.random() - 0.5) * 40;
+                    sy += (Math.random() - 0.5) * 40;
+                    fCtx.lineTo(sx, sy);
+                    fbCtx.lineTo(sx, sy);
+                }
+                fCtx.stroke();
+                fbCtx.stroke();
+            }
+
+            const fridgeMap = new THREE.CanvasTexture(fridgeCanvas);
+            const fridgeBumpMap = new THREE.CanvasTexture(fridgeBump);
+
+            // 2. Tekstur Lidah & Daging Mulut (Basah, berurat, berbintil)
+            const fleshCanvas = document.createElement('canvas');
+            fleshCanvas.width = 512;
+            fleshCanvas.height = 512;
+            const flCtx = fleshCanvas.getContext('2d');
+
+            const fleshBump = document.createElement('canvas');
+            fleshBump.width = 512;
+            fleshBump.height = 512;
+            const flbCtx = fleshBump.getContext('2d');
+
+            flCtx.fillStyle = '#b81d38';
+            flCtx.fillRect(0, 0, 512, 512);
+            flbCtx.fillStyle = '#707070';
+            flbCtx.fillRect(0, 0, 512, 512);
+
+            for (let i = 0; i < 3200; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const r = 1.5 + Math.random() * 5;
+                flCtx.beginPath();
+                flCtx.arc(x, y, r, 0, Math.PI * 2);
+                flCtx.fillStyle = Math.random() > 0.5 ? 'rgba(235, 65, 95, 0.25)' : 'rgba(110, 10, 28, 0.25)';
+                flCtx.fill();
+
+                flbCtx.beginPath();
+                flbCtx.arc(x, y, r, 0, Math.PI * 2);
+                flbCtx.fillStyle = 'rgba(220, 220, 220, 0.25)';
+                flbCtx.fill();
+            }
+
+            const fleshMap = new THREE.CanvasTexture(fleshCanvas);
+            const fleshBumpMap = new THREE.CanvasTexture(fleshBump);
+
+            // 3. Tekstur Iris Mata Liar (Kuning darah dengan urat merah)
+            const eyeCanvas = document.createElement('canvas');
+            eyeCanvas.width = 512;
+            eyeCanvas.height = 512;
+            const eCtx = eyeCanvas.getContext('2d');
+
+            eCtx.fillStyle = '#fff9e6';
+            eCtx.fillRect(0, 0, 512, 512);
+
+            // Urat darah di sklera
+            for (let i = 0; i < 45; i++) {
+                const angle = (i / 45) * Math.PI * 2;
+                eCtx.strokeStyle = `rgba(210, 25, 45, ${0.35 + Math.random()*0.4})`;
+                eCtx.lineWidth = 1 + Math.random() * 2;
+                eCtx.beginPath();
+                let r = 240;
+                let a = angle;
+                eCtx.moveTo(256 + Math.cos(a) * r, 256 + Math.sin(a) * r);
+                for (let step = 0; step < 8; step++) {
+                    r -= 16;
+                    a += (Math.random() - 0.5) * 0.18;
+                    eCtx.lineTo(256 + Math.cos(a) * r, 256 + Math.sin(a) * r);
+                }
+                eCtx.stroke();
+            }
+
+            // Iris kuning-oranye menyala
+            const irisGrad = eCtx.createRadialGradient(256, 256, 25, 256, 256, 105);
+            irisGrad.addColorStop(0, '#ffae00');
+            irisGrad.addColorStop(0.6, '#ff5500');
+            irisGrad.addColorStop(0.95, '#660011');
+            irisGrad.addColorStop(1, 'rgba(102,0,17,0)');
+            eCtx.fillStyle = irisGrad;
+            eCtx.beginPath();
+            eCtx.arc(256, 256, 105, 0, Math.PI * 2);
+            eCtx.fill();
+
+            // Pupil hitam tidak simetris sedikit vertikal
+            eCtx.fillStyle = '#07070a';
+            eCtx.beginPath();
+            eCtx.ellipse(256, 256, 36, 46, 0.1, 0, Math.PI * 2);
+            eCtx.fill();
+
+            const eyeMap = new THREE.CanvasTexture(eyeCanvas);
+
+            // 4. Tekstur Kulit Kaki Berotot & Folikel Bulu
+            const skinCanvas = document.createElement('canvas');
+            skinCanvas.width = 512;
+            skinCanvas.height = 512;
+            const sCtx = skinCanvas.getContext('2d');
+            sCtx.fillStyle = '#c48768';
+            sCtx.fillRect(0, 0, 512, 512);
+
+            for (let i = 0; i < 2500; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                sCtx.fillStyle = Math.random() > 0.4 ? 'rgba(85, 48, 32, 0.25)' : 'rgba(218, 165, 135, 0.2)';
+                sCtx.beginPath();
+                sCtx.arc(x, y, 1 + Math.random() * 3.5, 0, Math.PI * 2);
+                sCtx.fill();
+            }
+            const skinMap = new THREE.CanvasTexture(skinCanvas);
+
+            return { fridgeMap, fridgeBumpMap, fleshMap, fleshBumpMap, eyeMap, skinMap };
+        }
+
+        /**
+         * ============================================================================
+         * CUSTOM SCULPTED GEOMETRY BUILDERS (NO PRIMITIVE BOX/SPHERE CHARACTERS)
+         * ============================================================================
+         */
+
+        /**
+         * 1. BADAN UTAMA KULKAS ORGANIK + RONGGA MULUT & TENGGOROKAN
+         * Dibangun menggunakan grid vertex resolusi tinggi yang dipahat dengan
+         * deformasi asimetris, perut buncit, punggung bungkuk, lipatan lemak logam,
+         * serta rongga mulut raksasa di bagian depan.
+         */
+        function createSculptedFridgeBody(materials) {
+            const group = new THREE.Group();
+
+            // Grid resolusi tinggi untuk tubuh utama (Superellipse / Squircle Sculpted)
+            const segX = 56;
+            const segY = 72;
+            const segZ = 48;
+            const bodyGeo = new THREE.BoxGeometry(2.3, 3.6, 1.85, segX, segY, segZ);
+            const pos = bodyGeo.attributes.position;
+            const v = new THREE.Vector3();
+
+            for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i);
+
+                // Normalisasi koordinat [-1, 1]
+                const nx = v.x / 1.15;
+                const ny = v.y / 1.80;
+                const nz = v.z / 0.925;
+
+                // Membulatkan sudut tajam menjadi bentuk kulkas retro organik (Superellipsoid blend)
+                const radial = Math.sqrt(nx * nx + nz * nz);
+                const roundFactor = 0.72;
+                const lenXZ = Math.max(0.0001, Math.sqrt(nx * nx + nz * nz));
+                const circleX = (nx / lenXZ) * Math.min(1.18, lenXZ * 1.15);
+                const circleZ = (nz / lenXZ) * Math.min(1.18, lenXZ * 1.15);
+
+                let sx = THREE.MathUtils.lerp(nx, circleX, roundFactor * 0.55) * 1.15;
+                let sz = THREE.MathUtils.lerp(nz, circleZ, roundFactor * 0.55) * 0.925;
+                let sy = v.y;
+
+                // Membulatkan bagian atas (kubah kepala kulkas) dan bawah (pinggul)
+                if (ny > 0.65) {
+                    const topT = (ny - 0.65) / 0.35;
+                    const dome = Math.cos(topT * Math.PI * 0.48);
+                    sx *= (0.45 + 0.55 * dome);
+                    sz *= (0.45 + 0.55 * dome);
+                    sy += Math.sin(dome * Math.PI) * 0.14;
+                }
+                if (ny < -0.7) {
+                    const botT = (-ny - 0.7) / 0.3;
+                    const hip = Math.cos(botT * Math.PI * 0.42);
+                    sx *= (0.6 + 0.4 * hip);
+                    sz *= (0.6 + 0.4 * hip);
+                }
+
+                // Deformasi Postur Monster: Bungkuk ke depan di atas, perut buncit di bawah, miring asimetris
+                const leanX = Math.sin(ny * Math.PI * 0.85) * 0.22 + ny * 0.12; // Miring absurd ke kanan
+                const hunchZ = Math.sin((ny + 0.2) * Math.PI) * 0.26 - (ny > 0.3 ? (ny - 0.3) * 0.35 : 0);
+                const bellyBulge = Math.exp(-Math.pow((ny + 0.25) * 2.2, 2)) * 0.28;
+
+                sx += leanX;
+                sz += hunchZ + (nz > 0 ? bellyBulge : bellyBulge * 0.4);
+
+                // Gelombang & kerutan organik (sculpted folds) di seluruh badan
+                const wrinkle = fbmNoise(sx * 2.4, sy * 2.8, sz * 2.4, 3) * 0.085;
+                const ribFolds = Math.sin(sy * 11.0 + sx * 3.0) * 0.022;
+                sx += wrinkle + ribFolds;
+                sz += wrinkle;
+                sy += fbmNoise(sx * 1.5, sy * 1.5, sz * 1.5, 2) * 0.05;
+
+                // RONGGA MULUT RAKSASA DI SISI DEPAN (z > 0.2, y antara -1.15 s/d 0.85)
+                if (nz > 0.15) {
+                    // Pusat mulut agak asimetris (menyeringai liar)
+                    const mouthCenterY = -0.15 + sx * 0.12;
+                    const mouthRadiusX = 0.86;
+                    const mouthRadiusY = 1.05;
+
+                    const dx = (sx - leanX) / mouthRadiusX;
+                    const dy = (sy - mouthCenterY) / mouthRadiusY;
+                    const distMouth = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distMouth < 1.0) {
+                        // Dorong vertex masuk jauh ke dalam tubuh untuk membentuk rongga tenggorokan
+                        const cavityDepth = Math.pow(1.0 - distMouth * distMouth, 0.75) * 1.48;
+                        sz -= cavityDepth;
+                        // Sedikit menyempit ke dalam seperti kerongkongan
+                        sx = THREE.MathUtils.lerp(sx, leanX, cavityDepth * 0.22);
+                        sy = THREE.MathUtils.lerp(sy, mouthCenterY, cavityDepth * 0.18);
+                    } else if (distMouth < 1.24) {
+                        // Bibir tebal berkerut di sekeliling bingkai mulut kulkas
+                        const lipWave = Math.sin(((distMouth - 1.0) / 0.24) * Math.PI);
+                        const gumBump = Math.sin(Math.atan2(dy, dx) * 14.0) * 0.035;
+                        sz += lipWave * (0.18 + gumBump);
+                    }
+                }
+
+                pos.setXYZ(i, sx, sy, sz);
+            }
+
+            bodyGeo.computeVertexNormals();
+            const bodyMesh = new THREE.Mesh(bodyGeo, materials.fridgeBody);
+            bodyMesh.castShadow = true;
+            bodyMesh.receiveShadow = true;
+            group.add(bodyMesh);
+
+            // Lapisan Daging Tenggorokan & Uvula (Anak Tekak) di dalam rongga mulut
+            const throatGeo = new THREE.CylinderGeometry(0.45, 0.18, 1.3, 28, 20, true);
+            const tPos = throatGeo.attributes.position;
+            for (let i = 0; i < tPos.count; i++) {
+                v.fromBufferAttribute(tPos, i);
+                const wave = Math.sin(v.y * 14.0 + Math.atan2(v.z, v.x) * 4.0) * 0.05;
+                v.x += wave + Math.sin(v.y * 3.0) * 0.08;
+                v.z += wave;
+                tPos.setXYZ(i, v.x, v.y, v.z);
+            }
+            throatGeo.computeVertexNormals();
+            const throatMesh = new THREE.Mesh(throatGeo, materials.fleshDark);
+            throatMesh.rotation.x = Math.PI * 0.45;
+            throatMesh.position.set(0.05, -0.1, 0.15);
+            group.add(throatMesh);
+
+            // Uvula (anak tekak) menggantung & bergoyang di langit-langit tenggorokan
+            const uvulaPoints = [];
+            for (let i = 0; i <= 12; i++) {
+                const t = i / 12;
+                const r = Math.sin(t * Math.PI) * 0.09 + (t > 0.6 ? 0.03 : 0);
+                uvulaPoints.push(new THREE.Vector2(Math.max(0.005, r), -t * 0.42));
+            }
+            const uvulaGeo = new THREE.LatheGeometry(uvulaPoints, 16);
+            const uvulaMesh = new THREE.Mesh(uvulaGeo, materials.fleshBright);
+            uvulaMesh.position.set(0.04, 0.48, 0.25);
+            uvulaMesh.rotation.z = 0.18;
+            group.add(uvulaMesh);
+            group.userData.uvula = uvulaMesh;
+
+            return group;
+        }
+
+        /**
+         * 2. PINTU KULKAS TERBUKA LEBAR (MENJADI RAHANG SAMPING / SAYAP MULUT)
+         * Pintu kulkas tua yang melengkung organik, penuh penyok, engsel berkarat,
+         * rak pintu yang berubah menjadi taring/duri, dan pegangan logam melengkung.
+         */
+        function createSculptedFridgeDoor(materials) {
+            const doorPivot = new THREE.Group();
+            // Posisi engsel di sisi kiri badan kulkas
+            doorPivot.position.set(-1.05, -0.12, 0.85);
+
+            const doorGeo = new THREE.BoxGeometry(1.85, 2.35, 0.26, 36, 44, 10);
+            const pos = doorGeo.attributes.position;
+            const v = new THREE.Vector3();
+
+            for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i);
+                // Geser origin ke engsel kiri (x dari 0 sampai 1.85)
+                v.x += 0.925;
+
+                const nx = v.x / 1.85;
+                const ny = v.y / 1.175;
+                const nz = v.z / 0.13;
+
+                // Membulatkan tepi pintu kulkas tua
+                if (Math.abs(ny) > 0.82) {
+                    const t = (Math.abs(ny) - 0.82) / 0.18;
+                    v.z *= Math.cos(t * Math.PI * 0.42);
+                }
+                if (nx > 0.88) {
+                    const t = (nx - 0.88) / 0.12;
+                    v.z *= Math.cos(t * Math.PI * 0.42);
+                }
+
+                // Melengkungkan pintu seperti rahang/sayap menganga yang menyeringai
+                const curveZ = Math.sin(nx * Math.PI) * 0.22 - nx * nx * 0.18;
+                const twistY = nx * Math.sin(ny * 1.8) * 0.14;
+                const organicDent = fbmNoise(v.x * 2.5, v.y * 2.5, v.z * 3.0, 3) * 0.055;
+
+                // Bagian dalam pintu (nz < 0 saat terbuka ke kiri) cekung seperti rahang
+                if (nz < -0.2 && nx > 0.15 && nx < 0.85 && Math.abs(ny) < 0.8) {
+                    v.z += 0.09;
+                }
+
+                v.z += curveZ + organicDent;
+                v.y += twistY + organicDent * 0.5;
+                v.x += organicDent * 0.5;
+
+                pos.setXYZ(i, v.x, v.y, v.z);
+            }
+            doorGeo.computeVertexNormals();
+
+            const doorMesh = new THREE.Mesh(doorGeo, materials.fridgeBody);
+            doorMesh.castShadow = true;
+            doorMesh.receiveShadow = true;
+            doorPivot.add(doorMesh);
+
+            // Rak pintu bagian dalam yang berubah menjadi deretan taring tajam!
+            const shelfCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.25, -0.45, -0.14),
+                new THREE.Vector3(0.85, -0.52, -0.22),
+                new THREE.Vector3(1.45, -0.42, -0.15)
+            ]);
+            const shelfGeo = new THREE.TubeGeometry(shelfCurve, 20, 0.065, 10, false);
+            const shelfMesh = new THREE.Mesh(shelfGeo, materials.gum);
+            doorPivot.add(shelfMesh);
+
+            // Taring-taring kecil tumbuh di rak pintu
+            for (let t = 0; t < 7; t++) {
+                const u = 0.1 + (t / 6) * 0.8;
+                const pt = shelfCurve.getPoint(u);
+                const tooth = createSingleTooth(0.055 + (t % 2) * 0.025, 0.22 + (t % 3) * 0.06, materials.tooth);
+                tooth.position.copy(pt);
+                tooth.rotation.x = -Math.PI * 0.35;
+                tooth.rotation.z = (Math.random() - 0.5) * 0.4;
+                doorPivot.add(tooth);
+            }
+
+            // Pegangan (Handle) Pintu Kulkas Vintage yang Melengkung Organik
+            const handleCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(1.62, 0.48, 0.12),
+                new THREE.Vector3(1.74, 0.45, 0.28),
+                new THREE.Vector3(1.78, 0.10, 0.32),
+                new THREE.Vector3(1.72, -0.25, 0.27),
+                new THREE.Vector3(1.60, -0.28, 0.11)
+            ]);
+            const handleGeo = new THREE.TubeGeometry(handleCurve, 24, 0.055, 12, false);
+            const handleMesh = new THREE.Mesh(handleGeo, materials.chromeRust);
+            handleMesh.castShadow = true;
+            doorPivot.add(handleMesh);
+
+            // Engsel berkarat besar di atas & bawah pintu
+            [-0.95, 0.95].forEach(hy => {
+                const hingeCurve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(-0.08, hy, -0.05),
+                    new THREE.Vector3(0.04, hy + 0.02, 0.05),
+                    new THREE.Vector3(0.22, hy - 0.01, 0.04)
+                ]);
+                const hingeGeo = new THREE.TubeGeometry(hingeCurve, 12, 0.065, 10, false);
+                const hinge = new THREE.Mesh(hingeGeo, materials.chromeRust);
+                doorPivot.add(hinge);
+            });
+
+            // Buka pintu lebar-lebar (-118 derajat)
+            doorPivot.rotation.y = -Math.PI * 0.65;
+
+            return doorPivot;
+        }
+
+        /**
+         * 3. GIGI TAJAM TIDAK BERATURAN (CUSTOM CURVED FANGS)
+         * Dibuat dari spline melengkung dengan penampang bergerigi/beralur
+         * sehingga tampak seperti taring monster organik, bukan kerucut biasa.
+         */
+        function createSingleTooth(baseRadius, length, material) {
+            const radialSegs = 12;
+            const heightSegs = 14;
+            const geo = new THREE.CylinderGeometry(0.004, baseRadius, length, radialSegs, heightSegs);
+            const pos = geo.attributes.position;
+            const v = new THREE.Vector3();
+
+            // Kurva lengkungan taring yang unik
+            const curveBendX = (Math.random() - 0.5) * length * 0.35;
+            const curveBendZ = length * (0.22 + Math.random() * 0.25);
+
+            for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i);
+                // Normalisasi t dari 0 (pangkal) ke 1 (ujung runcing)
+                const t = (v.y + length * 0.5) / length;
+
+                // Profil organik taring (sedikit menggelembung di pangkal, melengkung tajam ke ujung)
+                const profile = Math.pow(1.0 - t, 0.72);
+                const flute = 1.0 + Math.sin(Math.atan2(v.z, v.x) * 3.0) * 0.14 * (1.0 - t);
+
+                v.x *= profile * flute;
+                v.z *= profile * flute;
+
+                // Lengkungan taring
+                v.x += Math.pow(t, 1.8) * curveBendX;
+                v.z += Math.pow(t, 1.7) * curveBendZ;
+
+                pos.setXYZ(i, v.x, v.y, v.z);
+            }
+
+            geo.translate(0, length * 0.5, 0);
+            geo.computeVertexNormals();
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.castShadow = true;
+            return mesh;
+        }
+
+        function createMonsterTeeth(materials) {
+            const teethGroup = new THREE.Group();
+
+            // Deretan gigi atas (melengkung di langit-langit mulut)
+            const upperCount = 15;
+            for (let i = 0; i < upperCount; i++) {
+                const t = (i / (upperCount - 1)) * 2 - 1; // -1 s/d 1
+                const angle = t * Math.PI * 0.46;
+                const radiusX = 0.74 - Math.abs(t) * 0.12;
+                const x = Math.sin(angle) * radiusX + 0.05;
+                const z = Math.cos(angle) * 0.45 + 0.48;
+                const y = 0.68 - Math.abs(t) * 0.36 + x * 0.1;
+
+                // Ukuran tidak beraturan (taring taring taring besar di samping)
+                const isCanine = (i === 3 || i === 11 || i === 6);
+                const baseR = isCanine ? 0.095 : 0.052 + Math.random() * 0.032;
+                const len = isCanine ? 0.46 : 0.22 + Math.random() * 0.16;
+
+                const tooth = createSingleTooth(baseR, len, materials.tooth);
+                tooth.position.set(x, y, z);
+                // Arahkan ke bawah dan sedikit menjorok keluar/masuk secara liar
+                tooth.rotation.x = Math.PI + (Math.random() - 0.35) * 0.45;
+                tooth.rotation.z = -t * 0.38 + (Math.random() - 0.5) * 0.25;
+                teethGroup.add(tooth);
+            }
+
+            // Deretan gigi bawah (melengkung di rahang bawah)
+            const lowerCount = 14;
+            for (let i = 0; i < lowerCount; i++) {
+                const t = (i / (lowerCount - 1)) * 2 - 1;
+                const angle = t * Math.PI * 0.45;
+                const radiusX = 0.72 - Math.abs(t) * 0.1;
+                const x = Math.sin(angle) * radiusX + 0.04;
+                const z = Math.cos(angle) * 0.44 + 0.52;
+                const y = -0.96 + Math.abs(t) * 0.34 + x * 0.1;
+
+                const isCanine = (i === 2 || i === 10 || i === 7);
+                const baseR = isCanine ? 0.09 : 0.05 + Math.random() * 0.03;
+                const len = isCanine ? 0.44 : 0.20 + Math.random() * 0.16;
+
+                const tooth = createSingleTooth(baseR, len, materials.tooth);
+                tooth.position.set(x, y, z);
+                tooth.rotation.x = (Math.random() - 0.3) * 0.45;
+                tooth.rotation.z = t * 0.35 + (Math.random() - 0.5) * 0.28;
+                teethGroup.add(tooth);
+            }
+
+            // Gigi bagian dalam (baris kedua menyerupai kerongkongan hiu/monster)
+            for (let i = 0; i < 12; i++) {
+                const ang = (i / 12) * Math.PI * 2;
+                const rx = 0.46;
+                const ry = 0.55;
+                const x = Math.cos(ang) * rx + 0.05;
+                const y = Math.sin(ang) * ry - 0.15;
+                const z = 0.28;
+
+                const innerTooth = createSingleTooth(0.048, 0.26 + Math.random() * 0.12, materials.tooth);
+                innerTooth.position.set(x, y, z);
+                innerTooth.lookAt(0.05, -0.15, 0.85);
+                innerTooth.rotateX(Math.PI * 0.5);
+                teethGroup.add(innerTooth);
+            }
+
+            return teethGroup;
+        }
+
+        /**
+         * 4. LIDAH PANJANG BERGELOMBANG MENJULUR KELUAR
+         * Dibangun dari custom mesh bersegmen tinggi dengan alur tengah (median sulcus),
+         * lengkungan "S" menjuntai keluar mulut, dan ujung bercabang/melintir.
+         */
+        function createSculptedTongue(materials) {
+            const segU = 48; // panjang lidah
+            const segV = 24; // lebar lidah
+            const geo = new THREE.BoxGeometry(0.68, 0.16, 1.95, segV, 8, segU);
+            const pos = geo.attributes.position;
+            const v = new THREE.Vector3();
+
+            // Kurva tulang belakang lidah menjulur keluar & jatuh ke bawah
+            const tongueSpine = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.04, -0.35, 0.10),
+                new THREE.Vector3(0.06, -0.45, 0.65),
+                new THREE.Vector3(0.14, -0.68, 1.15),
+                new THREE.Vector3(0.24, -1.12, 1.48),
+                new THREE.Vector3(0.16, -1.55, 1.38)
+            ]);
+
+            const pt = new THREE.Vector3();
+            const tangent = new THREE.Vector3();
+            const up = new THREE.Vector3(0, 1, 0);
+            const side = new THREE.Vector3();
+            const normal = new THREE.Vector3();
+
+            for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i);
+                // t dari 0 (pangkal tenggorokan) sampai 1 (ujung lidah)
+                const t = (v.z + 0.975) / 1.95;
+                const u = v.x / 0.34; // -1 s/d 1 lebar
+                const h = v.y / 0.08; // -1 s/d 1 tebal
+
+                tongueSpine.getPointAt(THREE.MathUtils.clamp(t, 0, 1), pt);
+                tongueSpine.getTangentAt(THREE.MathUtils.clamp(t, 0, 1), tangent);
+
+                side.crossVectors(tangent, up).normalize();
+                normal.crossVectors(side, tangent).normalize();
+
+                // Lebar & ketebalan lidah organik (meruncing di ujung, melebar di tengah)
+                const widthProfile = Math.sin(Math.pow(t, 0.65) * Math.PI * 0.88) * 0.44 + 0.06;
+                const thickProfile = (1.0 - t * 0.68) * 0.11;
+
+                // Membulatkan penampang melintang lidah
+                const crossRound = Math.sqrt(Math.max(0.05, 1.0 - u * u * 0.85));
+                // Alur tengah lidah (groove) di permukaan atas
+                const groove = (h > 0) ? -Math.exp(-u * u * 10.0) * 0.045 * (1.0 - t * 0.4) : 0;
+                // Gelombang otot pinggir lidah
+                const ripple = Math.sin(t * 22.0) * 0.025 * Math.abs(u);
+
+                const localX = u * widthProfile;
+                const localY = h * thickProfile * crossRound + groove + ripple;
+
+                // Rotasi/puntiran ringan di ujung lidah
+                const twist = t * t * 0.35;
+                const rotX = localX * Math.cos(twist) - localY * Math.sin(twist);
+                const rotY = localX * Math.sin(twist) + localY * Math.cos(twist);
+
+                const finalPos = pt.clone()
+                    .addScaledVector(side, rotX)
+                    .addScaledVector(normal, rotY);
+
+                pos.setXYZ(i, finalPos.x, finalPos.y, finalPos.z);
+            }
+
+            geo.computeVertexNormals();
+            const tongueMesh = new THREE.Mesh(geo, materials.fleshBright);
+            tongueMesh.castShadow = true;
+            tongueMesh.receiveShadow = true;
+            return tongueMesh;
+        }
+
+        /**
+         * 5. DUA MATA BESAR MELOTOT ASIMETRIS DENGAN KELOPAK BERKERUT
+         * Bola mata organik yang sedikit menonjol keluar dari bagian atas kulkas,
+         * dibungkus kelopak mata daging/logam tebal dengan alis berkerut liar.
+         */
+        function createSculptedEyes(materials) {
+            const eyesGroup = new THREE.Group();
+
+            const configs = [
+                { x: -0.46, y: 1.26, z: 0.78, scale: 1.16, rotZ: 0.18, lookX: -0.15, lookY: 0.08 }, // Mata kiri lebih besar & melotot
+                { x:  0.48, y: 1.18, z: 0.74, scale: 0.94, rotZ: -0.24, lookX: 0.22, lookY: -0.12 } // Mata kanan agak miring gila
+            ];
+
+            configs.forEach((cfg) => {
+                const singleEyeGroup = new THREE.Group();
+                singleEyeGroup.position.set(cfg.x, cfg.y, cfg.z);
+                singleEyeGroup.scale.setScalar(cfg.scale);
+
+                // Bola mata organik (sedikit lonjong & berdenyut, bukan bola sempurna)
+                const eyeGeo = new THREE.SphereGeometry(0.32, 36, 36);
+                const ePos = eyeGeo.attributes.position;
+                const v = new THREE.Vector3();
+                for (let i = 0; i < ePos.count; i++) {
+                    v.fromBufferAttribute(ePos, i);
+                    // Menonjolkan kornea di depan (+Z)
+                    if (v.z > 0.18) {
+                        v.z += (v.z - 0.18) * 0.25;
+                    }
+                    // Sedikit deformasi organik
+                    v.x *= 1.04;
+                    v.y *= 0.97 + Math.sin(v.x * 8.0) * 0.02;
+                    ePos.setXYZ(i, v.x, v.y, v.z);
+                }
+                eyeGeo.computeVertexNormals();
+                // Putar UV agar tekstur iris menghadap +Z
+                eyeGeo.rotateY(-Math.PI * 0.5);
+
+                const eyeball = new THREE.Mesh(eyeGeo, materials.eyeball);
+                eyeball.rotation.set(cfg.lookY, cfg.lookX, 0);
+                eyeball.castShadow = true;
+                singleEyeGroup.add(eyeball);
+
+                // Kelopak mata & kantung mata tebal berkerut (Sculpted Torus/Socket)
+                const socketGeo = new THREE.TorusGeometry(0.31, 0.095, 20, 40);
+                const sPos = socketGeo.attributes.position;
+                for (let i = 0; i < sPos.count; i++) {
+                    v.fromBufferAttribute(sPos, i);
+                    const ang = Math.atan2(v.y, v.x);
+                    // Kerutan kelopak atas lebih tebal (alis marah/liar)
+                    const browThick = v.y > 0 ? 1.45 : 1.15;
+                    const wrinkle = Math.sin(ang * 9.0) * 0.022 + fbmNoise(v.x * 5, v.y * 5, v.z * 5, 2) * 0.025;
+                    v.z += (v.y > 0 ? 0.07 : 0.03) + wrinkle;
+                    v.y *= browThick;
+                    v.x += wrinkle;
+                    sPos.setXYZ(i, v.x, v.y, v.z);
+                }
+                socketGeo.computeVertexNormals();
+                const socketMesh = new THREE.Mesh(socketGeo, materials.fridgeBody);
+                socketMesh.rotation.z = cfg.rotZ;
+                socketMesh.castShadow = true;
+                singleEyeGroup.add(socketMesh);
+
+                // Alis tebal berkerut di atas mata (Tubular organic brow ridge)
+                const browCurve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(-0.34, 0.26, 0.14),
+                    new THREE.Vector3(-0.08, 0.36, 0.22),
+                    new THREE.Vector3(0.22, 0.28, 0.20),
+                    new THREE.Vector3(0.36, 0.16, 0.10)
+                ]);
+                const browGeo = new THREE.TubeGeometry(browCurve, 20, 0.068, 12, false);
+                const browMesh = new THREE.Mesh(browGeo, materials.fridgeDark);
+                browMesh.rotation.z = cfg.rotZ * 1.4;
+                singleEyeGroup.add(browMesh);
+
+                singleEyeGroup.userData.eyeball = eyeball;
+                singleEyeGroup.userData.baseRot = { x: cfg.lookY, y: cfg.lookX };
+                eyesGroup.add(singleEyeGroup);
+            });
+
+            return eyesGroup;
+        }
+
+        /**
+         * 6. HIDUNG BESAR MERAH BERBENTUK BAWANG / KENTANG ORGANIK
+         * Memiliki batang hidung berkerut, cuping hidung mengembang,
+         * lubang hidung nyata, serta bintik pori-pori.
+         */
+        function createSculptedNose(materials) {
+            const noseGeo = new THREE.SphereGeometry(0.36, 40, 40);
+            const pos = noseGeo.attributes.position;
+            const v = new THREE.Vector3();
+
+            for (let i = 0; i < pos.count; i++) {
+                v.fromBufferAttribute(pos, i);
+                const nx = v.x / 0.36;
+                const ny = v.y / 0.36;
+                const nz = v.z / 0.36;
+
+                // Bentuk hidung kartun besar: ujung menggantung bulat, pangkal menyempit ke dahi
+                let sx = v.x * (1.28 - ny * 0.25);
+                let sy = v.y * 1.05;
+                let sz = v.z * 1.38;
+
+                // Cuping hidung kiri & kanan mengembang di bagian bawah-samping
+                if (ny < 0.1 && Math.abs(nx) > 0.35) {
+                    const flare = Math.exp(-Math.pow((ny + 0.35) * 3.0, 2)) * 0.14;
+                    sx += Math.sign(nx) * flare;
+                    sz -= flare * 0.3;
+                }
+
+                // Lubang hidung (cekungan di bawah cuping hidung)
+                if (ny < -0.35 && Math.abs(nx) > 0.22 && Math.abs(nx) < 0.72 && nz > -0.2) {
+                    sy += 0.14;
+                }
+
+                // Kerutan & tonjolan organik di ujung hidung
+                const bump = fbmNoise(sx * 6.0, sy * 6.0, sz * 6.0, 3) * 0.025;
+                sx += bump;
+                sy += bump - (nz > 0 ? nz * nz * 0.09 : 0); // Ujung hidung sedikit turun
+                sz += bump;
+
+                pos.setXYZ(i, sx, sy, sz);
+            }
+
+            noseGeo.computeVertexNormals();
+            const noseMesh = new THREE.Mesh(noseGeo, materials.noseRed);
+            noseMesh.position.set(0.02, 0.88, 1.04);
+            noseMesh.rotation.z = -0.06;
+            noseMesh.castShadow = true;
+            noseMesh.receiveShadow = true;
+            return noseMesh;
+        }
+
+        /**
+         * 7. DUA TANGAN PANJANG DAN KURUS DENGAN JARI-JARI MENYERAMKAN
+         * Dibangun menggunakan anatomi lengan organik bertulang (bahu -> siku runcing ->
+         * lengan bawah keriput -> telapak tangan kurus -> 5 jari cakar panjang berbuku).
+         */
+        function createSculptedArm(sideSign, materials) {
+            // sideSign: -1 untuk kiri, +1 untuk kanan
+            const armGroup = new THREE.Group();
+            armGroup.position.set(sideSign * 1.12, 0.55, 0.08);
+
+            // Kurva lengan panjang menjuntai & menekuk menyeramkan
+            const armPoints = sideSign > 0 ? [
+                new THREE.Vector3(0.0, 0.0, 0.0),
+                new THREE.Vector3(0.45, -0.35, 0.15),
+                new THREE.Vector3(0.72, -1.05, 0.38), // Siku
+                new THREE.Vector3(0.62, -1.78, 0.72), // Pergelangan
+                new THREE.Vector3(0.56, -2.02, 0.86)  // Telapak
+            ] : [
+                new THREE.Vector3(0.0, 0.0, 0.0),
+                new THREE.Vector3(-0.48, -0.45, -0.05),
+                new THREE.Vector3(-0.76, -1.18, 0.18), // Siku
+                new THREE.Vector3(-0.68, -1.92, 0.52), // Pergelangan
+                new THREE.Vector3(-0.60, -2.16, 0.68)  // Telapak
+            ];
+
+            const armCurve = new THREE.CatmullRomCurve3(armPoints);
+            const tubularSegs = 48;
+            const radialSegs = 20;
+            const armGeo = new THREE.TubeGeometry(armCurve, tubularSegs, 0.12, radialSegs, false);
+            const pos = armGeo.attributes.position;
+            const v = new THREE.Vector3();
+            const center = new THREE.Vector3();
+
+            // Deformasi otot kurus, siku menonjol, urat lengan, dan pergelangan kecil
+            for (let i = 0; i < pos.count; i++) {
+                const segIdx = Math.floor(i / (radialSegs + 1));
+                const t = Math.min(1, segIdx / tubularSegs);
+                armCurve.getPointAt(t, center);
+
+                v.fromBufferAttribute(pos, i).sub(center);
+
+                // Ketebalan bervariasi: bahu agak besar, lengan atas kurus, siku menonjol, pergelangan sangat kurus
+                let scale = 1.0;
+                if (t < 0.18) scale = 1.35 - t * 2.2;
+                else if (t < 0.45) scale = 0.72 + Math.sin((t - 0.18) * 10) * 0.08;
+                else if (t < 0.56) scale = 0.96; // Tonjolan siku
+                else if (t < 0.88) scale = 0.78 - (t - 0.56) * 0.75;
+                else scale = 0.55 + (t - 0.88) * 3.2; // Melebar ke telapak tangan
+
+                // Kerutan & urat otot memanjang
+                const angle = Math.atan2(v.y, v.x);
+                const tendon = 1.0 + Math.sin(angle * 5.0 + t * 18.0) * 0.12;
+                const wrinkle = fbmNoise(v.x * 12, t * 14, v.z * 12, 2) * 0.015;
+
+                v.multiplyScalar(scale * tendon);
+                v.x += wrinkle;
+                v.y += wrinkle;
+                v.z += wrinkle;
+
+                v.add(center);
+                pos.setXYZ(i, v.x, v.y, v.z);
+            }
+            armGeo.computeVertexNormals();
+
+            const armMesh = new THREE.Mesh(armGeo, materials.armSkin);
+            armMesh.castShadow = true;
+            armMesh.receiveShadow = true;
+            armGroup.add(armMesh);
+
+            // Telapak tangan kurus & 5 jari cakar panjang menyeramkan
+            const wristPos = armPoints[armPoints.length - 1];
+            const handGroup = new THREE.Group();
+            handGroup.position.copy(wristPos);
+            handGroup.rotation.set(0.35, sideSign * -0.3, sideSign * -0.2);
+
+            // Telapak tangan gepeng berurat
+            const palmGeo = new THREE.SphereGeometry(0.15, 24, 24);
+            const pPos = palmGeo.attributes.position;
+            for (let i = 0; i < pPos.count; i++) {
+                v.fromBufferAttribute(pPos, i);
+                v.x *= 1.15;
+                v.y *= 1.35;
+                v.z *= 0.52;
+                v.z += Math.sin(v.x * 25.0) * 0.012; // Urat punggung tangan
+                pPos.setXYZ(i, v.x, v.y, v.z);
+            }
+            palmGeo.computeVertexNormals();
+            const palmMesh = new THREE.Mesh(palmGeo, materials.armSkin);
+            palmMesh.castShadow = true;
+            handGroup.add(palmMesh);
+
+            // 5 Jari panjang & kurus dengan buku-buku jari (knuckles) dan kuku hitam tajam
+            const fingerConfigs = [
+                { ang: -0.65, len: 0.34, thick: 0.026, curl: 0.55, isThumb: true },
+                { ang: -0.28, len: 0.54, thick: 0.024, curl: 0.65, isThumb: false },
+                { ang:  0.00, len: 0.62, thick: 0.025, curl: 0.72, isThumb: false },
+                { ang:  0.26, len: 0.56, thick: 0.023, curl: 0.68, isThumb: false },
+                { ang:  0.52, len: 0.44, thick: 0.020, curl: 0.60, isThumb: false }
+            ];
+
+            fingerConfigs.forEach((fc) => {
+                const dirX = Math.sin(fc.ang) * sideSign;
+                const startY = fc.isThumb ? -0.02 : -0.14;
+                const startX = dirX * 0.12;
+
+                const fCurve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(startX, startY, 0.0),
+                    new THREE.Vector3(startX + dirX * fc.len * 0.35, startY - fc.len * 0.42, fc.curl * 0.14),
+                    new THREE.Vector3(startX + dirX * fc.len * 0.48, startY - fc.len * 0.82, fc.curl * 0.34),
+                    new THREE.Vector3(startX + dirX * fc.len * 0.42, startY - fc.len * 1.12, fc.curl * 0.52)
+                ]);
+
+                const fGeo = new THREE.TubeGeometry(fCurve, 20, fc.thick, 10, false);
+                const fPos = fGeo.attributes.position;
+                const fCenter = new THREE.Vector3();
+
+                for (let i = 0; i < fPos.count; i++) {
+                    const seg = Math.floor(i / 11);
+                    const ft = Math.min(1, seg / 20);
+                    fCurve.getPointAt(ft, fCenter);
+                    v.fromBufferAttribute(fPos, i).sub(fCenter);
+
+                    // Buku jari (knuckles) menonjol pada ft = 0.33 dan ft = 0.68
+                    const knuckle1 = Math.exp(-Math.pow((ft - 0.33) * 14, 2)) * 0.42;
+                    const knuckle2 = Math.exp(-Math.pow((ft - 0.68) * 14, 2)) * 0.35;
+                    const taper = (1.0 - ft * 0.68) + knuckle1 + knuckle2;
+
+                    v.multiplyScalar(taper).add(fCenter);
+                    fPos.setXYZ(i, v.x, v.y, v.z);
+                }
+                fGeo.computeVertexNormals();
+
+                const fingerMesh = new THREE.Mesh(fGeo, materials.armSkin);
+                fingerMesh.castShadow = true;
+                handGroup.add(fingerMesh);
+
+                // Kuku cakar hitam tajam di ujung jari
+                const tip = fCurve.getPoint(1);
+                const claw = createSingleTooth(fc.thick * 0.6, 0.14, materials.claw);
+                claw.position.copy(tip);
+                claw.rotation.x = Math.PI * 0.72;
+                claw.rotation.z = -dirX * 0.3;
+                handGroup.add(claw);
+            });
+
+            armGroup.add(handGroup);
+            return armGroup;
+        }
+
+        /**
+         * 8. DUA KAKI MANUSIA BESAR BEROTOT & BERBULU LEBAT
+         * Memiliki paha kekar, lutut berkerut, otot betis (gastrocnemius), pergelangan kaki,
+         * telapak kaki lebar dengan 5 jari kaki berkuku, serta ratusan helai bulu kaki organik!
+         */
+        function createSculptedHairyLeg(sideSign, materials) {
+            const legGroup = new THREE.Group();
+            legGroup.position.set(sideSign * 0.62, -1.62, -0.05);
+
+            // Tulang belakang kaki manusia kekar (Paha -> Lutut -> Betis -> Pergelangan)
+            const legSpine = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.0, 0.15, 0.0),
+                new THREE.Vector3(sideSign * 0.08, -0.35, 0.12), // Paha depan
+                new THREE.Vector3(sideSign * 0.10, -0.78, 0.18), // Lutut
+                new THREE.Vector3(sideSign * 0.12, -1.22, -0.06), // Betis menonjol ke belakang
+                new THREE.Vector3(sideSign * 0.10, -1.68, -0.02)  // Pergelangan kaki
+            ]);
+
+            const tSegs = 52;
+            const rSegs = 28;
+            const legGeo = new THREE.TubeGeometry(legSpine, tSegs, 0.34, rSegs, false);
+            const pos = legGeo.attributes.position;
+            const v = new THREE.Vector3();
+            const center = new THREE.Vector3();
+
+            // Simpan titik-titik permukaan kaki untuk menumbuhkan bulu lebat
+            const surfaceSamples = [];
+
+            for (let i = 0; i < pos.count; i++) {
+                const seg = Math.floor(i / (rSegs + 1));
+                const t = Math.min(1, seg / tSegs);
+                legSpine.getPointAt(t, center);
+
+                v.fromBufferAttribute(pos, i).sub(center);
+                const angle = Math.atan2(v.z, v.x); // sudut keliling kaki
+
+                // Anatomi otot kaki manusia:
+                // Paha besar di atas, menyempit di lutut, otot betis besar di belakang, pergelangan ramping
+                let radScale = 1.0;
+                if (t < 0.38) {
+                    // Otot paha (Quadriceps & Hamstring)
+                    radScale = 1.28 - t * 0.85;
+                } else if (t < 0.52) {
+                    // Lutut (Tempurung lutut menonjol ke depan +Z)
+                    radScale = 0.86 + Math.sin(angle) * 0.12;
+                } else if (t < 0.82) {
+                    // Otot betis (Calf muscle menonjol ke belakang -Z)
+                    const calfT = (t - 0.52) / 0.30;
+                    const calfBulge = Math.sin(calfT * Math.PI) * 0.28;
+                    const backFactor = Math.max(0, -Math.sin(angle));
+                    radScale = 0.84 - calfT * 0.22 + calfBulge * (0.4 + backFactor * 0.9);
+                } else {
+                    // Pergelangan kaki (Ankle)
+                    radScale = 0.56 + (t - 0.82) * 0.25;
+                }
+
+                // Definisi otot & kerutan kulit lutut
+                const muscleGroove = 1.0 + Math.sin(angle * 3.0 + t * 6.0) * 0.065;
+                const skinWrinkle = fbmNoise(v.x * 8, t * 12, v.z * 8, 2) * 0.018;
+
+                v.multiplyScalar(radScale * muscleGroove);
+                v.x += skinWrinkle;
+                v.z += skinWrinkle;
+                v.add(center);
+
+                pos.setXYZ(i, v.x, v.y, v.z);
+
+                // Kumpulkan sampel permukaan untuk bulu lebat
+                if (i % 3 === 0 && t > 0.08 && t < 0.94) {
+                    const outDir = v.clone().sub(center).normalize();
+                    surfaceSamples.push({ pos: v.clone(), dir: outDir });
+                }
+            }
+            legGeo.computeVertexNormals();
+
+            const legMesh = new THREE.Mesh(legGeo, materials.humanSkin);
+            legMesh.castShadow = true;
+            legMesh.receiveShadow = true;
+            legGroup.add(legMesh);
+
+            // Telapak Kaki Manusia Besar (Tumit, Lengkungan Telapak, Punggung Kaki, & 5 Jari Kaki)
+            const anklePos = legSpine.getPoint(1);
+            const footGroup = new THREE.Group();
+            footGroup.position.copy(anklePos);
+            footGroup.rotation.y = sideSign * 0.18; // Kaki sedikit membuka keluar (natural stance)
+
+            const footGeo = new THREE.BoxGeometry(0.46, 0.24, 0.88, 24, 14, 32);
+            const fPos = footGeo.attributes.position;
+            for (let i = 0; i < fPos.count; i++) {
+                v.fromBufferAttribute(fPos, i);
+                // Geser agar tumit di belakang (-Z) dan jari di depan (+Z)
+                v.z += 0.26;
+                const nz = v.z / 0.68; // -0.25 (tumit) s/d 1.0 (ujung kaki)
+                const nx = v.x / 0.23;
+                const ny = v.y / 0.12;
+
+                // Membulatkan penampang kaki
+                const round = Math.sqrt(Math.max(0.08, 1.0 - nx * nx * 0.72));
+                v.y *= round;
+
+                // Tumit bulat di belakang, melandai ke depan menuju jari kaki
+                if (nz < 0) {
+                    v.x *= 0.78;
+                    v.y += 0.02;
+                } else {
+                    // Melebar di bagian pangkal jari kaki (ball of foot)
+                    v.x *= (0.82 + Math.sin(nz * Math.PI * 0.75) * 0.34);
+                    // Punggung kaki melandai turun ke depan
+                    if (ny > 0) {
+                        v.y *= (1.15 - nz * 0.58);
+                    } else {
+                        // Lengkungan telapak kaki (arch) di bagian dalam
+                        const arch = Math.sin(nz * Math.PI) * 0.05 * (nx * sideSign < 0 ? 1 : 0.2);
+                        v.y += arch;
+                    }
+                }
+
+                // Mata kaki (malleolus) menonjol di sisi kiri & kanan atas
+                if (nz < 0.15 && ny > 0.2 && Math.abs(nx) > 0.75) {
+                    v.x += Math.sign(nx) * 0.045;
+                }
+
+                const footOrganic = fbmNoise(v.x * 10, v.y * 10, v.z * 10, 2) * 0.012;
+                v.addScalar(footOrganic);
+                fPos.setXYZ(i, v.x, v.y, v.z);
+            }
+            footGeo.computeVertexNormals();
+            const footMesh = new THREE.Mesh(footGeo, materials.humanSkin);
+            footMesh.position.y = -0.10;
+            footMesh.castShadow = true;
+            footMesh.receiveShadow = true;
+            footGroup.add(footMesh);
+
+            // 5 Jari Kaki Manusia (Jempol besar di sisi dalam + 4 jari lainnya)
+            for (let tIdx = 0; tIdx < 5; tIdx++) {
+                // Urutan dari sisi dalam (jempol) ke sisi luar (kelingking)
+                const normIdx = tIdx / 4; // 0 (jempol) s/d 1 (kelingking)
+                const isBigToe = (tIdx === 0);
+                const toeX = -sideSign * (0.16 - normIdx * 0.33);
+                const toeZ = 0.66 - normIdx * 0.11;
+                const toeLen = isBigToe ? 0.22 : (0.19 - normIdx * 0.05);
+                const toeRad = isBigToe ? 0.062 : (0.042 - normIdx * 0.008);
+
+                const toeGeo = new THREE.SphereGeometry(toeRad, 16, 16);
+                const tPos = toeGeo.attributes.position;
+                for (let k = 0; k < tPos.count; k++) {
+                    v.fromBufferAttribute(tPos, k);
+                    v.z *= (toeLen / toeRad);
+                    v.y *= 0.82;
+                    // Sedikit menekuk ke bawah mencengkeram lantai
+                    if (v.z > 0) v.y -= v.z * 0.15;
+                    tPos.setXYZ(k, v.x, v.y, v.z);
+                }
+                toeGeo.computeVertexNormals();
+                const toeMesh = new THREE.Mesh(toeGeo, materials.humanSkin);
+                toeMesh.position.set(toeX, -0.15, toeZ);
+                toeMesh.castShadow = true;
+                footGroup.add(toeMesh);
+
+                // Kuku jari kaki
+                const nailGeo = new THREE.SphereGeometry(toeRad * 0.68, 12, 12);
+                nailGeo.scale(0.95, 0.25, 1.1);
+                const nailMesh = new THREE.Mesh(nailGeo, materials.toenail);
+                nailMesh.position.set(toeX, -0.15 + toeRad * 0.65, toeZ + toeLen * 0.45);
+                footGroup.add(nailMesh);
+            }
+
+            legGroup.add(footGroup);
+
+            // BULU KAKI LEBAT (InstancedMesh ratusan helai bulu organik melengkung)
+            const hairCount = surfaceSamples.length;
+            const hairStrandGeo = new THREE.ConeGeometry(0.011, 0.16, 5, 3);
+            // Lengkungan helai bulu agar jatuh ke bawah secara alami
+            const hPos = hairStrandGeo.attributes.position;
+            for (let i = 0; i < hPos.count; i++) {
+                v.fromBufferAttribute(hPos, i);
+                const ht = (v.y + 0.08) / 0.16; // 0 di akar, 1 di ujung
+                v.z += ht * ht * 0.045;
+                hPos.setXYZ(i, v.x, v.y + 0.08, v.z);
+            }
+            hairStrandGeo.computeVertexNormals();
+
+            const hairInstanced = new THREE.InstancedMesh(hairStrandGeo, materials.legHair, hairCount);
+            const dummy = new THREE.Object3D();
+            const upVec = new THREE.Vector3(0, 1, 0);
+            const gravityBias = new THREE.Vector3(0, -0.55, 0);
+
+            for (let i = 0; i < hairCount; i++) {
+                const sample = surfaceSamples[i];
+                dummy.position.copy(sample.pos);
+
+                // Arah bulu mencuat keluar dari kulit dan sedikit jatuh ke bawah
+                const hairDir = sample.dir.clone().add(gravityBias).normalize();
+                dummy.quaternion.setFromUnitVectors(upVec, hairDir);
+                dummy.rotateY(Math.random() * Math.PI * 2);
+
+                const s = 0.75 + Math.random() * 0.75;
+                dummy.scale.set(s, s * (0.8 + Math.random() * 0.6), s);
+                dummy.updateMatrix();
+                hairInstanced.setMatrixAt(i, dummy.matrix);
+            }
+            hairInstanced.instanceMatrix.needsUpdate = true;
+            hairInstanced.castShadow = true;
+            legGroup.add(hairInstanced);
+
+            return legGroup;
+        }
+
+        /**
+         * 9. DETAIL EKSTRA KULKAS TUA ORGANIK
+         * Pipa pendingin/kumparan berkarat di punggung belakang, kisi ventilasi melengkung,
+         * dan kabel listrik ekor yang menjuntai seperti ekor monster.
+         */
+        function createBackDetails(materials) {
+            const backGroup = new THREE.Group();
+
+            // Kumparan pipa pendingin (Condenser Coils) yang bengkok di punggung belakang
+            const coilPoints = [];
+            for (let row = 0; row < 7; row++) {
+                const y = 1.15 - row * 0.34;
+                const dir = (row % 2 === 0) ? 1 : -1;
+                coilPoints.push(new THREE.Vector3(-0.65 * dir, y, -0.92 + Math.sin(y) * 0.12));
+                coilPoints.push(new THREE.Vector3(0.0, y - 0.04, -0.98 + Math.sin(y) * 0.12));
+                coilPoints.push(new THREE.Vector3(0.65 * dir, y - 0.12, -0.92 + Math.sin(y) * 0.12));
+            }
+            const coilCurve = new THREE.CatmullRomCurve3(coilPoints);
+            const coilGeo = new THREE.TubeGeometry(coilCurve, 80, 0.036, 10, false);
+            const coilMesh = new THREE.Mesh(coilGeo, materials.chromeRust);
+            coilMesh.castShadow = true;
+            backGroup.add(coilMesh);
+
+            // Kabel listrik menjuntai seperti ekor monster dengan steker bercabang
+            const tailCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.15, -1.45, -0.82),
+                new THREE.Vector3(0.35, -2.05, -1.15),
+                new THREE.Vector3(0.75, -2.55, -1.45),
+                new THREE.Vector3(1.15, -2.35, -1.75),
+                new THREE.Vector3(1.38, -2.65, -1.95)
+            ]);
+            const tailGeo = new THREE.TubeGeometry(tailCurve, 36, 0.038, 10, false);
+            const tailMesh = new THREE.Mesh(tailGeo, materials.cordRubber);
+            tailMesh.castShadow = true;
+            backGroup.add(tailMesh);
+
+            // Kepala steker di ujung ekor kabel
+            const plugEnd = tailCurve.getPoint(1);
+            const plugGeo = new THREE.CylinderGeometry(0.075, 0.06, 0.16, 14);
+            const plugMesh = new THREE.Mesh(plugGeo, materials.cordRubber);
+            plugMesh.position.copy(plugEnd);
+            plugMesh.rotation.set(0.8, 0.3, -0.5);
+            backGroup.add(plugMesh);
+
+            return backGroup;
+        }
+
+        /**
+         * ============================================================================
+         * MAIN SCENE SETUP, LIGHTING, CAMERA ORBIT & ANIMATION LOOP
+         * ============================================================================
+         */
+        let scene, camera, renderer;
+        let monsterRoot, fridgeDoor, monsterTongue, monsterEyes, leftArm, rightArm, uvulaMesh, mouthLight;
+
 class MonsterAI {
     constructor(scene, audio) {
         this.scene = scene;
@@ -933,6 +2105,8 @@ class MonsterAI {
             this.buildBurgerMonster();
         } else if (this.type === 'vacuum') {
             this.buildVacuumMonster();
+        } else if (this.type === 'fridgefiend') {
+            this.buildFridgeFiendMonster();
         } else {
             this.buildFridgeMonster();
         }
@@ -1096,6 +2270,58 @@ class MonsterAI {
         this.buildHumanLegs(0x94a3b8, 0x0f172a);
     }
 
+
+    // Karakter tambahan: bentuk, tekstur, anatomi dan mesh berasal dari file sculpt.
+    buildFridgeFiendMonster() {
+        this.bodyGroup = new THREE.Group();
+        this.bodyGroup.position.y = 2.45;
+        this.bodyGroup.scale.setScalar(0.72);
+        this.group.add(this.bodyGroup);
+
+        const tex = createProceduralTextures();
+        const materials = {
+            fridgeBody: new THREE.MeshStandardMaterial({ map: tex.fridgeMap, bumpMap: tex.fridgeBumpMap, bumpScale: 0.035, roughness: 0.48, metalness: 0.28 }),
+            fridgeDark: new THREE.MeshStandardMaterial({ color: 0x264642, bumpMap: tex.fridgeBumpMap, bumpScale: 0.03, roughness: 0.55, metalness: 0.35 }),
+            fleshBright: new THREE.MeshStandardMaterial({ map: tex.fleshMap, bumpMap: tex.fleshBumpMap, bumpScale: 0.025, color: 0xe62e4d, roughness: 0.24, metalness: 0.05 }),
+            fleshDark: new THREE.MeshStandardMaterial({ map: tex.fleshMap, color: 0x5c0918, roughness: 0.35, side: THREE.DoubleSide }),
+            gum: new THREE.MeshStandardMaterial({ color: 0x9e1b32, roughness: 0.32 }),
+            tooth: new THREE.MeshStandardMaterial({ color: 0xf4ebd0, roughness: 0.26, metalness: 0.05 }),
+            eyeball: new THREE.MeshStandardMaterial({ map: tex.eyeMap, roughness: 0.12, metalness: 0.02 }),
+            noseRed: new THREE.MeshStandardMaterial({ color: 0xd91e36, bumpMap: tex.fleshBumpMap, bumpScale: 0.015, roughness: 0.28, metalness: 0.04 }),
+            armSkin: new THREE.MeshStandardMaterial({ color: 0x6b7c78, bumpMap: tex.fridgeBumpMap, bumpScale: 0.02, roughness: 0.62, metalness: 0.15 }),
+            claw: new THREE.MeshStandardMaterial({ color: 0x1a181c, roughness: 0.25, metalness: 0.3 }),
+            humanSkin: new THREE.MeshStandardMaterial({ map: tex.skinMap, bumpMap: tex.skinMap, bumpScale: 0.018, roughness: 0.65, metalness: 0.02 }),
+            toenail: new THREE.MeshStandardMaterial({ color: 0xd9c39e, roughness: 0.35 }),
+            legHair: new THREE.MeshStandardMaterial({ color: 0x261710, roughness: 0.82 }),
+            chromeRust: new THREE.MeshStandardMaterial({ color: 0x9aa5a8, bumpMap: tex.fridgeBumpMap, bumpScale: 0.03, roughness: 0.36, metalness: 0.78 }),
+            cordRubber: new THREE.MeshStandardMaterial({ color: 0x1e2229, roughness: 0.75 })
+        };
+
+        const fridgeBody = createSculptedFridgeBody(materials);
+        this.fridgeUvula = fridgeBody.userData.uvula || null;
+        this.bodyGroup.add(fridgeBody);
+        this.doorPivot = createSculptedFridgeDoor(materials);
+        this.bodyGroup.add(this.doorPivot);
+        this.bodyGroup.add(createMonsterTeeth(materials));
+        this.fridgeTongue = createSculptedTongue(materials);
+        this.bodyGroup.add(this.fridgeTongue);
+        this.fridgeEyes = createSculptedEyes(materials);
+        this.bodyGroup.add(this.fridgeEyes);
+        this.bodyGroup.add(createSculptedNose(materials));
+        this.fridgeLeftArm = createSculptedArm(-1, materials);
+        this.fridgeRightArm = createSculptedArm(1, materials);
+        this.bodyGroup.add(this.fridgeLeftArm, this.fridgeRightArm);
+        this.leftLegGroup = createSculptedHairyLeg(-1, materials);
+        this.rightLegGroup = createSculptedHairyLeg(1, materials);
+        this.bodyGroup.add(this.leftLegGroup, this.rightLegGroup);
+        this.bodyGroup.add(createBackDetails(materials));
+
+        this.fridgeMouthLight = new THREE.PointLight(0xffb703, 2.2, 4.5, 1.6);
+        this.fridgeMouthLight.position.set(0.05, 0.25, 0.65);
+        this.bodyGroup.add(this.fridgeMouthLight);
+        this.fridgeTime = 0;
+    }
+
     buildHumanLegs(skinColor, shoeColor) {
         const legMat = StylizedGeo.mat(skinColor, 'skin');
         const shoeMat = StylizedGeo.mat(shoeColor, 'rubber');
@@ -1200,8 +2426,31 @@ class MonsterAI {
             // Animasi kaki berlari
             const legSpeed = this.type === 'vacuum' ? 24 : 17;
             this.runCycle += dt * legSpeed;
-            this.leftLegGroup.rotation.x = Math.sin(this.runCycle) * 1.1;
-            this.rightLegGroup.rotation.x = -Math.sin(this.runCycle) * 1.1;
+            this.leftLegGroup.rotation.x = Math.sin(this.runCycle) * (this.type === 'fridgefiend' ? 0.52 : 1.1);
+            this.rightLegGroup.rotation.x = -Math.sin(this.runCycle) * (this.type === 'fridgefiend' ? 0.52 : 1.1);
+            if (this.type === 'fridgefiend') {
+                this.fridgeTime += dt;
+                const t = this.fridgeTime;
+                const roarFactor = this.doorOpenTimer > 0 ? Math.sin(Math.min(Math.PI, (1.6 - this.doorOpenTimer) / 1.6 * Math.PI)) : 0;
+                this.bodyGroup.position.y = 2.45 + Math.sin(t * 2.4) * 0.035;
+                this.fridgeTongue.rotation.x = Math.sin(t * 4.5) * 0.06 + roarFactor * 0.14;
+                this.fridgeTongue.rotation.z = Math.cos(t * 3.1) * 0.08 + Math.sin(t * 18) * roarFactor * 0.05;
+                if (this.fridgeUvula) this.fridgeUvula.rotation.z = 0.18 + Math.sin(t * 9.0) * 0.22;
+                this.fridgeEyes.children.forEach((eyeGrp, idx) => {
+                    const eb = eyeGrp.userData.eyeball, base = eyeGrp.userData.baseRot;
+                    if (!eb || !base) return;
+                    eb.rotation.y = base.y + Math.sin(t * (5.5 + idx * 2.3)) * 0.09 + Math.cos(t * 13.0) * 0.025;
+                    eb.rotation.x = base.x + Math.cos(t * (4.2 + idx * 1.7)) * 0.07;
+                });
+                this.fridgeLeftArm.rotation.z = Math.sin(t * 2.1) * 0.07 - roarFactor * 0.25;
+                this.fridgeLeftArm.rotation.x = Math.cos(t * 1.8) * 0.06 - roarFactor * 0.2;
+                this.fridgeRightArm.rotation.z = -Math.sin(t * 2.1 + 0.6) * 0.07 + roarFactor * 0.25;
+                this.fridgeRightArm.rotation.x = Math.sin(t * 1.9) * 0.06 - roarFactor * 0.2;
+                if (this.fridgeMouthLight) {
+                    const flicker = Math.sin(t * 27.0) > 0.92 ? 0.6 : 1.0;
+                    this.fridgeMouthLight.intensity = (2.1 + Math.sin(t * 5.0) * 0.3 + roarFactor * 1.4) * flicker;
+                }
+            }
             if (!isScared) {
                 this.bodyGroup.rotation.z = Math.cos(this.runCycle) * 0.15;
             }
@@ -1211,6 +2460,9 @@ class MonsterAI {
         if (this.doorPivot) {
             if (this.type === 'fridge') {
                 this.doorPivot.rotation.y = this.doorOpenTimer > 0 ? -1.35 : -Math.max(0, Math.sin(this.runCycle * 0.5) * 0.25);
+            } else if (this.type === 'fridgefiend') {
+                const roar = this.doorOpenTimer > 0 ? 0.28 : 0;
+                this.doorPivot.rotation.y = -Math.PI * 0.65 - Math.sin(this.fridgeTime * 3.2) * 0.05 - roar;
             } else if (this.type === 'burger') {
                 this.doorPivot.rotation.x = this.doorOpenTimer > 0 ? -0.55 : -Math.abs(Math.sin(this.runCycle * 0.5)) * 0.28;
             } else if (this.type === 'vacuum') {
@@ -2041,7 +3293,7 @@ class DuniaErrorEngine {
         this.boundListeners = [];
 
         this.selectedCharIndex = 0;
-        this.monsterTypes = ['fridge', 'burger', 'vacuum'];
+        this.monsterTypes = ['fridge', 'fridgefiend', 'burger', 'vacuum'];
         this.selectedMonsterIndex = 0;
     }
 
@@ -2575,14 +3827,14 @@ class DuniaErrorEngine {
                 this.cameraCtrl.shake(0.32, 0.55);
             }
             // Animasi pintu membuka perlahan selama 0,7 detik.
-            if (this.openingDoorStarted && this.monster.doorPivot && this.monster.type === 'fridge') {
+            if (this.openingDoorStarted && this.monster.doorPivot && ['fridge', 'fridgefiend'].includes(this.monster.type)) {
                 const p = Math.max(0, Math.min(1, (this.openingTimer - 3) / 0.7));
                 const eased = p * p * (3 - 2 * p);
                 this.monster.doorPivot.rotation.y = -1.35 * eased;
             }
             if (this.openingTimer >= 4 && !this.openingCue4) {
                 this.openingCue4 = true;
-                if (this.monster.type === 'fridge') this.audio.playChickenCrow();
+                if (['fridge', 'fridgefiend'].includes(this.monster.type)) this.audio.playChickenCrow();
             }
             this.cameraCtrl.update(rawDt, this.player, this.monster, this.state);
             if (this.openingTimer >= 5) {
@@ -3036,6 +4288,7 @@ class DuniaErrorEngine {
         this.monster.setType(type);
         const labels = {
             fridge: { btn: '👾 Monster: Kulkas', hud: '🧊 KULKAS', sub: '🧊 KULKAS BERKAKI MENGEJAR! 🦵' },
+            fridgefiend: { btn: '👹 Monster: Fridge Fiend', hud: '👹 FRIDGE FIEND', sub: '👹 KULKAS PEMANGSA MENGEJAR! 🦵' },
             burger: { btn: '👾 Monster: Burger', hud: '🍔 BURGER', sub: '🍔 BURGER RAKSASA LAPAR! 🦵' },
             vacuum: { btn: '👾 Monster: Vacuum', hud: '🛸 VACUUM', sub: '🛸 PENYEDOT DEBU TURBO! ⚡' }
         };
