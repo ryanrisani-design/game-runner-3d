@@ -1,4 +1,4 @@
-const CACHE_NAME = "dunia-error-3d-v3";
+const CACHE_NAME = "dunia-error-3d-v4";
 
 const FILES_TO_CACHE = [
   "./",
@@ -42,7 +42,16 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.match(request).then((cached) => {
-      return cached || fetch(request);
+      if (cached) return cached;
+
+      return fetch(request).then((response) => {
+        // Simpan GLB setelah pertama kali berhasil dimuat agar map bisa dibuka offline.
+        if (response.ok && new URL(request.url).pathname.endsWith(".glb")) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      });
     })
   );
 });
