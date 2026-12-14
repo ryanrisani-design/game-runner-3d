@@ -4309,12 +4309,25 @@ class DuniaErrorEngine {
 
     loop(now) {
         this.animFrameId = requestAnimationFrame((t) => this.loop(t));
-        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        const dt = Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
         this.lastTime = now;
 
-        this.update(dt);
+        // Pisahkan update dan render agar satu error gameplay tidak langsung
+        // membuat layar 3D menjadi hitam tanpa informasi penyebab.
+        try {
+            this.update(dt);
+        } catch (error) {
+            console.error('[DUNIA ERROR] Update gagal:', error);
+            showDuniaErrorDiagnostic('UPDATE GAME', error);
+        }
+
         if (this.renderer && this.scene && this.camera) {
-            this.renderer.render(this.scene, this.camera);
+            try {
+                this.renderer.render(this.scene, this.camera);
+            } catch (error) {
+                console.error('[DUNIA ERROR] Render gagal:', error);
+                showDuniaErrorDiagnostic('RENDER 3D', error);
+            }
         }
     }
 
@@ -4577,6 +4590,26 @@ class DuniaErrorEngine {
         }, { passive: true });
     }
 }
+
+// Panel diagnostik sementara: menampilkan error runtime langsung di HP.
+function showDuniaErrorDiagnostic(phase, error) {
+    let panel = document.getElementById('dunia-error-diagnostic');
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'dunia-error-diagnostic';
+        panel.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#450a0a;color:#fff;border:2px solid #f87171;border-radius:10px;padding:12px;font:12px/1.4 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:38vh;overflow:auto;pointer-events:auto;';
+        document.body.appendChild(panel);
+    }
+    const message = error && (error.stack || error.message) ? (error.stack || error.message) : String(error);
+    panel.textContent = 'DUNIA ERROR 3D — DIAGNOSTIK\nTahap: ' + phase + '\n' + message;
+}
+
+window.addEventListener('error', (event) => {
+    showDuniaErrorDiagnostic('JAVASCRIPT', event.error || event.message || 'Unknown error');
+});
+window.addEventListener('unhandledrejection', (event) => {
+    showDuniaErrorDiagnostic('PROMISE / LOAD', event.reason || 'Unhandled promise rejection');
+});
 
 // ----------------------------------------------------------------------------
 // 9. EXPORT MODULAR ABSURD GAME HUB API & AUTO-BOOT
