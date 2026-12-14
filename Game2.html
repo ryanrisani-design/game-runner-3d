@@ -3520,7 +3520,9 @@ class DuniaErrorEngine {
             const scale = Math.min(44 / size.x, 180 / size.z);
             const tileDepth = Math.max(18, size.z * scale);
             const tileStep = tileDepth * 0.94;
-            const tileCount = Math.ceil(620 / tileStep) + 2;
+            // Satu segmen per sisi sudah cukup: segmen didaur ulang saat pemain melewatinya.
+            // Ini mencegah GLB 15 MB digandakan menjadi puluhan objek dan membebani GPU HP.
+            const tileCount = 1;
             const worldWidth = size.x * scale;
             const root = new THREE.Group();
             this.mapChunks = [];
@@ -3542,7 +3544,7 @@ class DuniaErrorEngine {
                     });
                     piece.add(model);
                     piece.userData.mapSide = side;
-                    piece.position.set(side * (6.8 + worldWidth * 0.5), 0, -90 + i * tileStep);
+                    piece.position.set(side * (6.8 + worldWidth * 0.5), 0, i * tileStep);
                     root.add(piece);
                     this.mapChunks.push(piece);
                 }
