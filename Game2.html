@@ -3486,6 +3486,10 @@ class DuniaErrorEngine {
         const token = ++this.mapLoadToken;
         this.sceneryChunks.forEach(chunk => { chunk.visible = false; });
         this.setArenaTheme('suburb');
+        // Suasana malam berkabut untuk Map Hutan; warna jalan tetap seperti arena asli.
+        this.scene.background.setHex(0x111827);
+        this.scene.fog.color.setHex(0x1b2733);
+        this.grassMat.color.setHex(0x20362c);
         if (status) status.textContent = '⏳ Memuat Hutan Angker...';
 
         const applyForest = (template) => {
