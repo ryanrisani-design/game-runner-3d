@@ -1,4 +1,4 @@
-const CACHE_NAME = "dunia-error-3d-v2";
+const CACHE_NAME = "dunia-error-3d-v3";
 
 const FILES_TO_CACHE = [
   "./",
