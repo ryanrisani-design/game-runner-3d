@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#090d16">
     <title>DUNIA ERROR 3D: Kulkas Berkaki</title>
     <!-- Tailwind CSS untuk UI responsif -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -3178,6 +3180,13 @@ window.addEventListener('load', () => {
     const container = document.getElementById('canvas-container');
     window.MonsterSurvivalGame.init(container);
 });
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+}
 </script>
 </body>
 </html>
