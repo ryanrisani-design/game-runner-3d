@@ -1684,9 +1684,9 @@ class CameraController {
         // Menghadap ke arah -Z sehingga pemain terlihat jelas di bawah & monster mengejar dari atas!
         const dangerZoom = monster.distanceBehind < 4.5 ? (4.5 - monster.distanceBehind) * 0.55 : 0;
         const targetX = player.x * 0.55;
-        // Kamera sedikit lebih tinggi dan mundur agar karakter, monster, serta rintangan terbaca.
-        const targetY = 6.35 + player.y * 0.28 + dangerZoom + (player.isGiant ? 1.8 : 0);
-        const targetZ = player.z + 12.2 + dangerZoom * 1.1;
+        // HIGH ANGLE CHASE CAMERA: posisi lebih tinggi dan lebih jauh untuk memperlihatkan area lintasan.
+        const targetY = 9.2 + player.y * 0.28 + dangerZoom + (player.isGiant ? 1.8 : 0);
+        const targetZ = player.z + 14.5 + dangerZoom * 1.1;
 
         this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 8);
         this.camera.position.y += (targetY - this.camera.position.y) * Math.min(1, dt * 6);
@@ -1698,8 +1698,8 @@ class CameraController {
             this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
         }
 
-        // Titik pandang sedikit di belakang pemain agar tubuh pemain & monster terlihat seimbang
-        this.camera.lookAt(player.x * 0.42, 1.65 + player.y * 0.22, player.z - 3.4);
+        // Sudut pandang lebih menunduk dari atas, tetap menjaga pemain dan monster di dalam frame.
+        this.camera.lookAt(player.x * 0.42, 1.85 + player.y * 0.22, player.z - 4.0);
     }
 }
 
