@@ -39,9 +39,12 @@ button,select,input{font:inherit}button,select{border:1px solid #475569;backgrou
 </section>
 <script>
 const frame=document.getElementById('game'), statusEl=document.getElementById('status');
-const ids=['x','y','z','scale']; let engine=null, current=null, baseline={};
-const defaults={road:{x:0,y:-.3,z:80,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
+const ids=['x','y','z','scale'], STORE_KEY='duniaErrorVisualConfig';
+let engine=null,current=null,baseObjects={},saved={};
+const defaults={road:{x:0,y:0,z:0,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
+const el=id=>document.getElementById(id);
 function say(t){statusEl.textContent=t}
+function readSaved(){try{saved=JSON.parse(localStorage.getItem(STORE_KEY)||'{}')||{}}catch(e){saved={}}}
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
 function objectFor(key){
  if(!engine)return null;
@@ -55,29 +58,68 @@ function linkedObjects(key){
  if(key!=='road')return [current];
  return [engine.roadMesh,engine.curbL,engine.curbR,engine.lineLeft,engine.lineRight].filter(Boolean);
 }
-function values(obj){return {x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x}}
-function readControls(){ids.forEach((id)=>{document.getElementById('v'+id).textContent=Number(document.getElementById(id).value).toFixed(2)})}
-function writeControls(v){document.getElementById('x').value=v.x;document.getElementById('y').value=v.y;document.getElementById('z').value=v.z;document.getElementById('scale').value=v.s;readControls()}
+function captureBase(key){
+ const objs=linkedObjects(key);
+ if(!objs.length||!objs[0])return null;
+ return objs.map(o=>({obj:o,x:o.position.x,y:o.position.y,z:o.position.z,sx:o.scale.x,sy:o.scale.y,sz:o.scale.z}));
+}
+function readValues(obj){return {x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x}}
+function readControls(){
+ el('vx').textContent=(+el('x').value).toFixed(2);
+ el('vy').textContent=(+el('y').value).toFixed(2);
+ el('vz').textContent=(+el('z').value).toFixed(2);
+ el('vs').textContent=(+el('scale').value).toFixed(2);
+}
+function writeControls(v){
+ el('x').value=v.x;el('y').value=v.y;el('z').value=v.z;el('scale').value=v.s;readControls();
+}
+function currentValues(){return {x:+el('x').value,y:+el('y').value,z:+el('z').value,s:+el('scale').value}}
 function apply(){
  if(!current)return;
- const v={x:+x.value,y:+y.value,z:+z.value,s:+scale.value};
- for(const obj of linkedObjects(target.value)){if(!obj)continue;obj.position.set(v.x,v.y,v.z);obj.scale.set(v.s,v.s,v.s)}
+ const v=currentValues(), bases=baseObjects[target.value]||[];
+ bases.forEach(b=>{b.obj.position.set(b.x+v.x,b.y+v.y,b.z+v.z);b.obj.scale.set(b.sx*v.s,b.sy*v.s,b.sz*v.s)});
  readControls();
 }
 function choose(){
  if(!engine){say('Game belum siap. Tunggu beberapa detik.');return}
- current=objectFor(target.value);
- if(!current){say(target.value==='forest'?'Hutan belum dimuat. Pilih arena Slot 1 di menu game.':'Objek belum tersedia.');return}
- const v=values(current);baseline[target.value]=baseline[target.value]||v;writeControls(v);say('Objek terpilih: '+target.options[target.selectedIndex].text);
+ current=objectFor(el('target').value);
+ if(!current){say(el('target').value==='forest'?'Hutan belum dimuat. Pilih arena Slot 1 di menu game.':'Objek belum tersedia.');return}
+ baseObjects[el('target').value]=captureBase(el('target').value);
+ const v=saved[el('target').value]||defaults[el('target').value];
+ writeControls(v);apply();
+ say('Objek terpilih: '+el('target').options[el('target').selectedIndex].text);
 }
-function syncEngine(){engine=getEngine();if(!engine)return false;try{engine.setArena('slot-1')}catch(e){}say('Game terhubung. Hutan GLB sedang disiapkan…');setTimeout(()=>{engine=getEngine();choose()},2200);return true}
-frame.addEventListener('load',()=>{let n=0;const timer=setInterval(()=>{n++;if(syncEngine()||n>30)clearInterval(timer)},500)});
-document.getElementById('target').addEventListener('change',choose);
-ids.forEach(id=>document.getElementById(id).addEventListener('input',apply));
-document.getElementById('refresh').onclick=choose;
-document.getElementById('toggle').onclick=()=>{panel.classList.toggle('collapsed');toggle.textContent=panel.classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
-document.getElementById('save').onclick=()=>{if(!current)return;const all=JSON.parse(localStorage.getItem('duniaErrorVisualConfig')||'{}');all[target.value]=values(current);localStorage.setItem('duniaErrorVisualConfig',JSON.stringify(all));say('Pengaturan tersimpan di HP ini.');};
-document.getElementById('reset').onclick=()=>{if(!current)return;const d=defaults[target.value];writeControls({x:d.x,y:d.y,z:d.z,s:d.s});apply();say('Posisi objek dikembalikan ke nilai awal prototipe.')};
-document.getElementById('export').onclick=()=>{const all=JSON.parse(localStorage.getItem('duniaErrorVisualConfig')||'{}');if(current)all[target.value]=values(current);const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();URL.revokeObjectURL(a.href);say('File konfigurasi diekspor.')};
+function syncEngine(){
+ engine=getEngine();if(!engine)return false;
+ try{engine.setArena('slot-1')}catch(e){}
+ say('Game terhubung. Hutan GLB sedang disiapkan…');
+ setTimeout(()=>{engine=getEngine();choose()},1800);
+ return true;
+}
+frame.addEventListener('load',()=>{let n=0;const timer=setInterval(()=>{n++;if(syncEngine()||n>40)clearInterval(timer)},500)});
+el('target').addEventListener('change',choose);
+ids.forEach(id=>el(id).addEventListener('input',apply));
+el('refresh').onclick=()=>{engine=getEngine();choose()};
+el('toggle').onclick=()=>{el('panel').classList.toggle('collapsed');el('toggle').textContent=el('panel').classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
+el('save').onclick=()=>{
+ if(!current){say('Pilih objek yang sudah siap terlebih dahulu.');return}
+ saved[el('target').value]=currentValues();
+ try{localStorage.setItem(STORE_KEY,JSON.stringify(saved));say('Pengaturan tersimpan di cache browser HP ini.')}catch(e){say('Gagal menyimpan cache browser.')}
+};
+el('reset').onclick=()=>{
+ if(!current)return;
+ const key=el('target').value;writeControls(defaults[key]);apply();delete saved[key];
+ try{localStorage.setItem(STORE_KEY,JSON.stringify(saved))}catch(e){}
+ say('Objek dikembalikan ke posisi awal.');
+};
+el('export').onclick=()=>{
+ if(current)saved[el('target').value]=currentValues();
+ const config={version:1,objects:{}};
+ Object.keys(saved).forEach(k=>{const v=saved[k];config.objects[k]={x:v.x,y:v.y,z:v.z,scale:v.s}});
+ const blob=new Blob([JSON.stringify(config,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ say('File JSON berhasil diekspor.');
+};
+readSaved();
 </script>
 </body></html>
