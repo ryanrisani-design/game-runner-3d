@@ -33,18 +33,21 @@ button,select,input{font:inherit}button,select{border:1px solid #475569;backgrou
   <div class="field"><label>Z <b id="vz">0.00</b></label><input id="z" type="range" min="-100" max="300" step="1" value="0"></div>
   <div class="field"><label>Ukuran <b id="vs">1.00</b></label><input id="scale" type="range" min=".2" max="3" step=".05" value="1"></div>
  </div>
- <div class="actions"><button class="primary" id="save">Simpan pengaturan</button><button id="export">Ekspor JSON</button><button class="warn" id="reset">Reset objek</button></div>
+ <div style="margin-top:10px;background:#172554;border:1px solid #2563eb;border-radius:10px;padding:9px"><label for="github-token" style="display:block;font-size:12px;color:#bfdbfe;margin-bottom:6px">GitHub Personal Access Token</label><input id="github-token" type="password" autocomplete="off" placeholder="Tempel token GitHub di sini" style="width:100%;padding:10px;border-radius:8px;background:#0f172a;color:white;border:1px solid #475569;user-select:text"><div class="note">Token hanya dipakai saat menyimpan dan tidak disimpan di HP. Repository: ryanrisani-design/game-runner-3d</div></div><div class="actions"><button class="primary" id="save">Simpan ke GitHub</button><button id="export">Ekspor JSON</button><button class="warn" id="reset">Reset objek</button></div>
  <div id="status">Menunggu game selesai dimuat…</div>
  <div class="note">Catatan: ini prototipe editor. Pilih arena Slot 1 di game untuk memuat hutan GLB. Saat permainan berjalan, sistem gameplay dapat menggerakkan kembali karakter dan jalan.</div>
 </section>
 <script>
 const frame=document.getElementById('game'), statusEl=document.getElementById('status');
-const ids=['x','y','z','scale'], STORE_KEY='duniaErrorVisualConfig';
+const ids=['x','y','z','scale'];
+const GH_REPO='ryanrisani-design/game-runner-3d', GH_BRANCH='main', GH_PATH='visual-config.json';
 let engine=null,current=null,baseObjects={},saved={};
 const defaults={road:{x:0,y:0,z:0,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
 const el=id=>document.getElementById(id);
 function say(t){statusEl.textContent=t}
-function readSaved(){try{saved=JSON.parse(localStorage.getItem(STORE_KEY)||'{}')||{}}catch(e){saved={}}}
+async function readSaved(){try{const r=await fetch('https://raw.githubusercontent.com/'+GH_REPO+'/'+GH_BRANCH+'/'+GH_PATH+'?v='+Date.now(),{cache:'no-store'});if(r.ok){const c=await r.json();saved={};Object.keys(c.objects||{}).forEach(k=>{const v=c.objects[k];saved[k]={x:+v.x||0,y:+v.y||0,z:+v.z||0,s:+v.scale||1};});say('Konfigurasi terbaru dimuat dari GitHub.');}else if(r.status===404){saved={};say('Belum ada konfigurasi di GitHub.');}else throw Error('HTTP '+r.status);}catch(e){saved={};say('Gagal membaca GitHub: '+e.message);}if(engine)choose();}
+function encodeB64(t){const a=new TextEncoder().encode(t);let b='';a.forEach(x=>b+=String.fromCharCode(x));return btoa(b);}
+async function saveToGitHub(){if(!current){say('Pilih objek dahulu.');return;}const token=el('github-token').value.trim();if(!token){say('Tempel GitHub token dahulu.');return;}saved[el('target').value]=currentValues();const c={version:2,objects:{}};Object.keys(saved).forEach(k=>{const v=saved[k];c.objects[k]={x:v.x,y:v.y,z:v.z,scale:v.s};});const api='https://api.github.com/repos/'+GH_REPO+'/contents/'+GH_PATH;try{say('Menghubungkan ke GitHub…');const h={'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};const g=await fetch(api+'?ref='+GH_BRANCH,{headers:h});let sha=null;if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw Error('Tidak bisa membaca file ('+g.status+')');const body={message:'Update visual config from Visual Editor',content:encodeB64(JSON.stringify(c,null,2)),branch:GH_BRANCH};if(sha)body.sha=sha;const w=await fetch(api,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await w.json();if(!w.ok)throw Error(d.message||'GitHub menolak penyimpanan');el('github-token').value='';say('BERHASIL! visual-config.json sudah tersimpan di GitHub.');}catch(e){say('GAGAL: '+e.message+'. Cek token: Contents Read and write.');}}
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
 function objectFor(key){
  if(!engine)return null;
@@ -101,16 +104,11 @@ el('target').addEventListener('change',choose);
 ids.forEach(id=>el(id).addEventListener('input',apply));
 el('refresh').onclick=()=>{engine=getEngine();choose()};
 el('toggle').onclick=()=>{el('panel').classList.toggle('collapsed');el('toggle').textContent=el('panel').classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
-el('save').onclick=()=>{
- if(!current){say('Pilih objek yang sudah siap terlebih dahulu.');return}
- saved[el('target').value]=currentValues();
- try{localStorage.setItem(STORE_KEY,JSON.stringify(saved));say('Pengaturan tersimpan di cache browser HP ini.')}catch(e){say('Gagal menyimpan cache browser.')}
-};
+el('save').onclick=saveToGitHub;
 el('reset').onclick=()=>{
  if(!current)return;
  const key=el('target').value;writeControls(defaults[key]);apply();delete saved[key];
- try{localStorage.setItem(STORE_KEY,JSON.stringify(saved))}catch(e){}
- say('Objek dikembalikan ke posisi awal.');
+ say('Objek direset pada pratinjau. Tekan Simpan ke GitHub untuk menerbitkan reset.');
 };
 el('export').onclick=()=>{
  if(current)saved[el('target').value]=currentValues();
