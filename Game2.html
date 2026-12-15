@@ -3552,6 +3552,7 @@ class DuniaErrorEngine {
                             mats.forEach(mat => {
                                 // GLB dapat memiliki normal terbalik pada beberapa bidang tipis.
                                 mat.side = THREE.DoubleSide;
+                                mat.depthWrite = true;
                                 mat.needsUpdate = true;
                             });
                         }
@@ -3586,7 +3587,12 @@ class DuniaErrorEngine {
                 console.error('[DUNIA ERROR] Hutan GLB gagal dipasang:', error);
                 if (status) status.textContent = '❌ GLB gagal dipasang: ' + error.message + ' — arena bawaan dipulihkan.';
             }
-        }, undefined, (error) => {
+        }, (event) => {
+            if (status && event.lengthComputable) {
+                const percent = Math.round((event.loaded / event.total) * 100);
+                status.textContent = '⏳ Memuat Hutan GLB... ' + percent + '%';
+            }
+        }, (error) => {
             this.forestMapLoading = false;
             this.forestMapActive = false;
             [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight, this.grassMesh].forEach(o => { if (o) o.visible = true; });
@@ -3645,7 +3651,8 @@ class DuniaErrorEngine {
         const type = types[Math.floor(Math.random() * types.length)];
 
         const group = new THREE.Group();
-        group.position.set(lanes[laneIdx], 0, zPos);
+        // Sedikit offset agar rintangan tidak beradu tepat dengan permukaan aspal GLB.
+        group.position.set(lanes[laneIdx], 0.04, zPos);
 
         let height = 1.4;
         let requireSlide = false;
