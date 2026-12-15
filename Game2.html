@@ -3520,35 +3520,39 @@ class DuniaErrorEngine {
                     mats.forEach(mat => { mat.side = THREE.DoubleSide; mat.needsUpdate = true; });
                 });
 
-                // Sampling permukaan pada beberapa jalur X dan sepanjang Z.
-                // Tidak mengasumsikan aspal tepat berada di X=0.
+                // Cari PERMUKAAN ATAS jalan GLB, bukan tanah di bawahnya.
+                // Ray datang dari atas; hit pertama adalah permukaan tertinggi yang terlihat.
+                // Sampling dibatasi di koridor tengah selebar jalan gameplay (11.4 m).
                 const roadRay = new THREE.Raycaster();
                 roadRay.far = size.y + 60;
                 const roadSamples = [];
-                const sampleCount = 19;
-                const xSamples = [-size.x * 0.32, -size.x * 0.22, -size.x * 0.12, 0,
-                                  size.x * 0.12, size.x * 0.22, size.x * 0.32];
+                const sampleCount = 25;
+                const halfRoadProbe = Math.min(5.1, size.x * 0.22);
+                const xSamples = [-1, -0.5, 0, 0.5, 1].map(v => v * halfRoadProbe);
+                const median = values => {
+                    if (!values.length) return null;
+                    const sorted = values.slice().sort((a, b) => a - b);
+                    return sorted[Math.floor(sorted.length / 2)];
+                };
                 for (let sample = 0; sample < sampleCount; sample++) {
-                    const z = -size.z * 0.44 + (size.z * 0.88 * sample / (sampleCount - 1));
+                    const z = -size.z * 0.46 + (size.z * 0.92 * sample / (sampleCount - 1));
                     const rowHits = [];
                     for (const x of xSamples) {
                         roadRay.set(new THREE.Vector3(x, size.y + 30, z), new THREE.Vector3(0, -1, 0));
                         const hits = roadRay.intersectObject(source, true);
-                        const floorHits = hits.filter(hit => {
-                            if (!hit.face) return false;
+                        const topRoadHit = hits.find(hit => {
+                            if (!hit.face || hit.point.y < -0.5 || hit.point.y > 8) return false;
                             const normal = hit.face.normal.clone().applyMatrix3(
                                 new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)
                             );
-                            return normal.y > 0.72 && hit.point.y >= -0.5 && hit.point.y <= 8;
+                            return normal.y > 0.88;
                         });
-                        if (floorHits.length) rowHits.push(Math.min(...floorHits.map(hit => hit.point.y)));
+                        if (topRoadHit) rowHits.push(topRoadHit.point.y);
                     }
-                    if (rowHits.length) roadSamples.push(Math.min(...rowHits));
+                    // Median mengabaikan satu-dua titik tanah/objek samping yang menyimpang.
+                    if (rowHits.length >= 3) roadSamples.push(median(rowHits));
                 }
-                roadSamples.sort((a, b) => a - b);
-                const roadSurfaceY = roadSamples.length
-                    ? roadSamples[Math.floor(roadSamples.length * 0.35)]
-                    : null;
+                const roadSurfaceY = median(roadSamples);
                 if (Number.isFinite(roadSurfaceY)) {
                     source.position.y -= roadSurfaceY;
                     this.forestRoadSurfaceY = roadSurfaceY;
