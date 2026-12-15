@@ -18,7 +18,7 @@ jobs:
         with:
           script: |
             const issue = context.payload.issue;
-            const match = (issue.body || '').match(/<!-- DUNIA_ERROR_CONFIG\\s*([\\s\\S]*?)\\s*-->/);
+            const match = (issue.body || '').match(/<!-- DUNIA_ERROR_CONFIG\s*([\s\S]*?)\s*-->/);
             if (!match) {
               core.setFailed('Configuration payload not found.');
               return;
