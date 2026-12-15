@@ -33,13 +33,13 @@ button,select,input{font:inherit}button,select{border:1px solid #475569;backgrou
   <div class="field"><label>Z <b id="vz">0.00</b></label><input id="z" type="range" min="-100" max="300" step="1" value="0"></div>
   <div class="field"><label>Ukuran <b id="vs">1.00</b></label><input id="scale" type="range" min=".2" max="3" step=".05" value="1"></div>
  </div>
- <div class="actions"><button class="primary" id="save">Simpan pengaturan</button><button id="export">Ekspor JSON</button><button class="warn" id="reset">Reset objek</button></div>
+ <div class="actions"><button class="primary" id="save">Terapkan sesi ini</button><button id="export">Ekspor JSON</button><button class="warn" id="reset">Reset objek</button></div>
  <div id="status">Menunggu game selesai dimuat…</div>
  <div class="note">Catatan: ini prototipe editor. Pilih arena Slot 1 di game untuk memuat hutan GLB. Saat permainan berjalan, sistem gameplay dapat menggerakkan kembali karakter dan jalan.</div>
 </section>
 <script>
 const frame=document.getElementById('game'), statusEl=document.getElementById('status');
-const ids=['x','y','z','scale']; const el=id=>document.getElementById(id); let engine=null, current=null, baseline={}; const baseByObject=new WeakMap(); let savedConfig={version:2,objects:{}}; try{const old=JSON.parse(localStorage.getItem('duniaErrorVisualConfigV2')||'null');if(old&&old.objects)savedConfig=old;}catch(e){}
+const ids=['x','y','z','scale']; const el=id=>document.getElementById(id); let engine=null, current=null, baseline={}; const baseByObject=new WeakMap(); const savedConfig={version:2,objects:{}};
 const defaults={road:{x:0,y:0,z:0,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
 function say(t){statusEl.textContent=t}
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
@@ -82,8 +82,8 @@ function configForCurrent(){
  const key=el('target').value;
  return {x:+el('x').value,y:+el('y').value,z:+el('z').value,scale:+el('scale').value};
 }
-document.getElementById('save').onclick=()=>{if(!current)return;savedConfig.objects[el('target').value]=configForCurrent();localStorage.setItem('duniaErrorVisualConfigV2',JSON.stringify(savedConfig));say('Tersimpan: '+el('target').options[el('target').selectedIndex].text+' (offset stabil).');};
+document.getElementById('save').onclick=()=>{if(!current)return;savedConfig.objects[el('target').value]=configForCurrent();say('Pengaturan hanya aktif di sesi ini. Tidak disimpan di HP. Gunakan Ekspor JSON jika ingin menyimpan file sendiri.');};
 document.getElementById('reset').onclick=()=>{if(!current)return;const d=defaults[el('target').value];writeControls(d);apply();say('Objek dikembalikan ke posisi awal editor.')};
-document.getElementById('export').onclick=()=>{if(current)savedConfig.objects[el('target').value]=configForCurrent();localStorage.setItem('duniaErrorVisualConfigV2',JSON.stringify(savedConfig));const blob=new Blob([JSON.stringify(savedConfig,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('JSON semua objek tersimpan diekspor.');};
+document.getElementById('export').onclick=()=>{if(current)savedConfig.objects[el('target').value]=configForCurrent();const blob=new Blob([JSON.stringify(savedConfig,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('JSON semua objek tersimpan diekspor.');};
 </script>
 </body></html>
