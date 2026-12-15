@@ -39,7 +39,7 @@ button,select,input{font:inherit}button,select{border:1px solid #475569;backgrou
 </section>
 <script>
 const frame=document.getElementById('game'), statusEl=document.getElementById('status');
-const ids=['x','y','z','scale']; const el=id=>document.getElementById(id); let engine=null, current=null, baseline={}; const baseByObject=new WeakMap(); const savedConfig={version:2,objects:{}};
+const ids=['x','y','z','scale']; const el=id=>document.getElementById(id); let engine=null, current=null, baseline={}; const baseByObject=new WeakMap(); let savedConfig={version:2,objects:{}}; try{const old=JSON.parse(localStorage.getItem('duniaErrorVisualConfigV2')||'null');if(old&&old.objects)savedConfig=old;}catch(e){}
 const defaults={road:{x:0,y:-.3,z:80,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
 function say(t){statusEl.textContent=t}
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
@@ -69,7 +69,7 @@ function choose(){
  if(!engine){say('Game belum siap. Tunggu beberapa detik.');return}
  current=objectFor(el('target').value);
  if(!current){say(el('target').value==='forest'?'Hutan belum dimuat. Pilih arena Slot 1 di menu game.':'Objek belum tersedia.');return}
- const key=el('target').value, v=values(current);if(!baseline[key]){baseline[key]=v;for(const obj of linkedObjects(key))baseByObject.set(obj,{x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x});}writeControls(v);say('Objek terpilih: '+el('target').options[el('target').selectedIndex].text);
+ const key=el('target').value, actual=values(current), v=key==='road'?{...defaults.road,x:actual.x,y:actual.y,s:actual.s}:actual;if(!baseline[key]){baseline[key]=key==='road'?{...defaults.road}:actual;for(const obj of linkedObjects(key))baseByObject.set(obj,{x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x});}writeControls(v);say('Objek terpilih: '+el('target').options[el('target').selectedIndex].text);
 }
 function syncEngine(){engine=getEngine();if(!engine)return false;try{engine.setArena('slot-1')}catch(e){}say('Game terhubung. Hutan GLB sedang disiapkan…');setTimeout(()=>{engine=getEngine();choose()},2200);return true}
 frame.addEventListener('load',()=>{let n=0;const timer=setInterval(()=>{n++;if(syncEngine()||n>30)clearInterval(timer)},500)});
@@ -78,7 +78,7 @@ ids.forEach(id=>document.getElementById(id).addEventListener('input',apply));
 el('refresh').onclick=choose;
 el('toggle').onclick=()=>{el('panel').classList.toggle('collapsed');el('toggle').textContent=el('panel').classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
 function configForCurrent(){
- const key=el('target').value, b=baseline[key]||defaults[key], v=values(current);
+ const key=el('target').value, b=baseline[key]||defaults[key], actual=values(current), v=key==='road'?{...actual,z:b.z}:actual;
  return {x:+(v.x-b.x).toFixed(3),y:+(v.y-b.y).toFixed(3),z:key==='road'?0:+(v.z-b.z).toFixed(3),scale:+(v.s/(b.s||1)).toFixed(3)};
 }
 document.getElementById('save').onclick=()=>{if(!current)return;savedConfig.objects[el('target').value]=configForCurrent();localStorage.setItem('duniaErrorVisualConfigV2',JSON.stringify(savedConfig));say('Tersimpan: '+el('target').options[el('target').selectedIndex].text+' (offset stabil).');};
