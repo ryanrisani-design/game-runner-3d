@@ -39,7 +39,7 @@ button,select,input{font:inherit}button,select{border:1px solid #475569;backgrou
 </section>
 <script>
 const frame=document.getElementById('game'), statusEl=document.getElementById('status');
-const ids=['x','y','z','scale']; let engine=null, current=null, baseline={};
+const ids=['x','y','z','scale']; const el=id=>document.getElementById(id); let engine=null, current=null, baseline={}; const baseByObject=new WeakMap();
 const defaults={road:{x:0,y:-.3,z:80,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
 function say(t){statusEl.textContent=t}
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
@@ -60,24 +60,25 @@ function readControls(){ids.forEach((id)=>{document.getElementById('v'+id).textC
 function writeControls(v){document.getElementById('x').value=v.x;document.getElementById('y').value=v.y;document.getElementById('z').value=v.z;document.getElementById('scale').value=v.s;readControls()}
 function apply(){
  if(!current)return;
- const v={x:+x.value,y:+y.value,z:+z.value,s:+scale.value};
- for(const obj of linkedObjects(target.value)){if(!obj)continue;obj.position.set(v.x,v.y,v.z);obj.scale.set(v.s,v.s,v.s)}
+ const key=el('target').value, v={x:+el('x').value,y:+el('y').value,z:+el('z').value,s:+el('scale').value};
+ const start=baseline[key]||values(current), dx=v.x-start.x,dy=v.y-start.y,dz=v.z-start.z,ratio=v.s/(start.s||1);
+ for(const obj of linkedObjects(key)){if(!obj)continue;const b=baseByObject.get(obj)||{x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x};obj.position.set(b.x+dx,b.y+dy,b.z+dz);obj.scale.set(b.s*ratio,b.s*ratio,b.s*ratio)}
  readControls();
 }
 function choose(){
  if(!engine){say('Game belum siap. Tunggu beberapa detik.');return}
  current=objectFor(target.value);
  if(!current){say(target.value==='forest'?'Hutan belum dimuat. Pilih arena Slot 1 di menu game.':'Objek belum tersedia.');return}
- const v=values(current);baseline[target.value]=baseline[target.value]||v;writeControls(v);say('Objek terpilih: '+target.options[target.selectedIndex].text);
+ const key=el('target').value, v=values(current);baseline[key]=v;for(const obj of linkedObjects(key))baseByObject.set(obj,{x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x});writeControls(v);say('Objek terpilih: '+el('target').options[el('target').selectedIndex].text);
 }
 function syncEngine(){engine=getEngine();if(!engine)return false;try{engine.setArena('slot-1')}catch(e){}say('Game terhubung. Hutan GLB sedang disiapkan…');setTimeout(()=>{engine=getEngine();choose()},2200);return true}
 frame.addEventListener('load',()=>{let n=0;const timer=setInterval(()=>{n++;if(syncEngine()||n>30)clearInterval(timer)},500)});
-document.getElementById('target').addEventListener('change',choose);
+el('target').addEventListener('change',choose);
 ids.forEach(id=>document.getElementById(id).addEventListener('input',apply));
-document.getElementById('refresh').onclick=choose;
-document.getElementById('toggle').onclick=()=>{panel.classList.toggle('collapsed');toggle.textContent=panel.classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
-document.getElementById('save').onclick=()=>{if(!current)return;const all=JSON.parse(localStorage.getItem('duniaErrorVisualConfig')||'{}');all[target.value]=values(current);localStorage.setItem('duniaErrorVisualConfig',JSON.stringify(all));say('Pengaturan tersimpan di HP ini.');};
-document.getElementById('reset').onclick=()=>{if(!current)return;const d=defaults[target.value];writeControls({x:d.x,y:d.y,z:d.z,s:d.s});apply();say('Posisi objek dikembalikan ke nilai awal prototipe.')};
-document.getElementById('export').onclick=()=>{const all=JSON.parse(localStorage.getItem('duniaErrorVisualConfig')||'{}');if(current)all[target.value]=values(current);const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();URL.revokeObjectURL(a.href);say('File konfigurasi diekspor.')};
+el('refresh').onclick=choose;
+el('toggle').onclick=()=>{el('panel').classList.toggle('collapsed');el('toggle').textContent=el('panel').classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
+document.getElementById('save').onclick=()=>{if(!current)return;const all=JSON.parse(localStorage.getItem('duniaErrorVisualConfig')||'{}');all[el('target').value]=values(current);localStorage.setItem('duniaErrorVisualConfig',JSON.stringify(all));say('Pengaturan tersimpan di HP ini.');};
+document.getElementById('reset').onclick=()=>{if(!current)return;const d=baseline[el('target').value]||defaults[el('target').value];writeControls(d);apply();say('Objek dikembalikan ke posisi saat editor dibuka.')};
+document.getElementById('export').onclick=()=>{const all=JSON.parse(localStorage.getItem('duniaErrorVisualConfig')||'{}');if(current)all[el('target').value]=values(current);const blob=new Blob([JSON.stringify(all,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();URL.revokeObjectURL(a.href);say('File konfigurasi diekspor.')};
 </script>
 </body></html>
