@@ -3389,54 +3389,33 @@ class DuniaErrorEngine {
     }
 
     buildWorld() {
-        // JALAN UTAMA: permukaan aspal datar agar jelas terlihat dari kamera portrait.
-        this.roadMat = new THREE.MeshStandardMaterial({
-            color: 0x263445, roughness: 0.94, metalness: 0.0
-        });
-        this.roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 300), this.roadMat);
-        this.roadMesh.rotation.x = -Math.PI / 2;
-        this.roadMesh.position.set(0, 0.025, 80);
+        // Jalan Aspal Stylized dengan Trotoar & Marka Jalan
+        this.roadMat = StylizedGeo.mat(0x334155, 'rubber');
+        this.roadMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(11.4, 0.6, 280, 0.12, 3), this.roadMat);
+        this.roadMesh.position.set(0, -0.3, 80);
         this.roadMesh.receiveShadow = true;
         this.scene.add(this.roadMesh);
 
-        // Bahu jalan / trotoar rendah dengan tepi kontras.
-        const curbMat = StylizedGeo.mat(0xcbd5e1, 'plastic');
-        this.curbL = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 300), curbMat);
-        this.curbL.position.set(-7.0, 0.08, 80);
+        // Trotoar Kiri & Kanan
+        const curbMat = StylizedGeo.mat(0xe2e8f0, 'plastic');
+        this.curbL = new THREE.Mesh(StylizedGeo.createRoundedBox(1.1, 0.8, 280, 0.15, 2), curbMat);
+        this.curbL.position.set(-6.1, -0.2, 80);
         this.curbR = this.curbL.clone();
-        this.curbR.position.set(7.0, 0.08, 80);
+        this.curbR.position.set(6.1, -0.2, 80);
         this.scene.add(this.curbL, this.curbR);
 
-        // Marka dua batas jalur dibuat sebagai cat di atas aspal, bukan balok tegak.
-        const lineMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, side: THREE.DoubleSide });
-        this.lineLeft = new THREE.Group();
-        this.lineRight = new THREE.Group();
-        for (let i = 0; i < 24; i++) {
-            const dashL = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 4.8), lineMat);
-            const dashR = dashL.clone();
-            dashL.rotation.x = -Math.PI / 2;
-            dashR.rotation.x = -Math.PI / 2;
-            dashL.position.set(-2.2, 0.045, -58 + i * 12);
-            dashR.position.set(2.2, 0.045, -58 + i * 12);
-            this.lineLeft.add(dashL);
-            this.lineRight.add(dashR);
-        }
+        // Garis Pembatas 3 Jalur
+        const lineMat = StylizedGeo.mat(0xfef08a, 'plastic');
+        this.lineLeft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 280), lineMat);
+        this.lineLeft.position.set(-1.6, -0.28, 80);
+        this.lineRight = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 280), lineMat);
+        this.lineRight.position.set(1.6, -0.28, 80);
         this.scene.add(this.lineLeft, this.lineRight);
 
-        // Garis tepi putih tipis membantu batas aspal terbaca jelas.
-        const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-        this.roadEdgeL = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 300), edgeMat);
-        this.roadEdgeR = this.roadEdgeL.clone();
-        this.roadEdgeL.rotation.x = this.roadEdgeR.rotation.x = -Math.PI / 2;
-        this.roadEdgeL.position.set(-6.35, 0.047, 80);
-        this.roadEdgeR.position.set(6.35, 0.047, 80);
-        this.scene.add(this.roadEdgeL, this.roadEdgeR);
-
-        // Tanah rumput berada sedikit di bawah permukaan aspal.
+        // Tanah Padang Rumput Kartun
         this.grassMat = StylizedGeo.mat(0x4ade80, 'cloth');
-        this.grassMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 300), this.grassMat);
-        this.grassMesh.rotation.x = -Math.PI / 2;
-        this.grassMesh.position.set(0, -0.035, 80);
+        this.grassMesh = new THREE.Mesh(new THREE.BoxGeometry(150, 0.5, 280), this.grassMat);
+        this.grassMesh.position.set(0, -0.36, 80);
         this.scene.add(this.grassMesh);
 
         // Bangunan Stylized Cartoon & Pohon Organik (Bukan kotak polos!)
