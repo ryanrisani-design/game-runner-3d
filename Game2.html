@@ -3550,16 +3550,32 @@ class DuniaErrorEngine {
                         if (topRoadHit) rowHits.push(topRoadHit.point.y);
                     }
                     // Median mengabaikan satu-dua titik tanah/objek samping yang menyimpang.
-                    if (rowHits.length >= 3) roadSamples.push(median(rowHits));
+                    if (rowHits.length >= 3) roadSamples.push({ z, y: median(rowHits) });
                 }
-                // Gunakan titik jalan TERPOTONG PALING TINGGI sepanjang GLB,
-                // bukan median seluruh panjang. Dengan begitu tidak ada ujung jalan
-                // GLB yang naik melewati jalan gameplay akibat kemiringan model.
-                const roadSurfaceY = roadSamples.length ? Math.max(...roadSamples) : null;
+                // Periksa kemiringan jalan dari start sampai finish, lalu ratakan
+                // pitch GLB agar permukaan jalan tidak makin naik/turun sepanjang lintasan.
+                let roadSurfaceY = null;
+                if (roadSamples.length >= 3) {
+                    const meanZ = roadSamples.reduce((sum, p) => sum + p.z, 0) / roadSamples.length;
+                    const meanY = roadSamples.reduce((sum, p) => sum + p.y, 0) / roadSamples.length;
+                    let numerator = 0, denominator = 0;
+                    roadSamples.forEach(p => {
+                        numerator += (p.z - meanZ) * (p.y - meanY);
+                        denominator += (p.z - meanZ) * (p.z - meanZ);
+                    });
+                    const slope = denominator > 0 ? numerator / denominator : 0;
+                    const pitchCorrection = Math.atan(slope);
+                    source.rotation.x += pitchCorrection;
+                    source.updateMatrixWorld(true);
+                    // Hitung lagi ketinggian seluruh titik setelah GLB diratakan.
+                    const leveledHeights = roadSamples.map(p =>
+                        p.y * Math.cos(pitchCorrection) - p.z * Math.sin(pitchCorrection)
+                    );
+                    roadSurfaceY = Math.max(...leveledHeights);
+                }
                 if (Number.isFinite(roadSurfaceY)) {
-                    // Turunkan seluruh GLB dengan satu offset yang seragam.
-                    // Titik tertinggi jalan GLB menjadi Y=-1.0; seluruh sisanya
-                    // otomatis tetap di bawah jalan gameplay asli pada Y=0.
+                    // Setelah diratakan, turunkan seluruh GLB dengan offset seragam.
+                    // Permukaan tertinggi jalan GLB ditargetkan Y=-5 m dari start hingga finish.
                     source.position.y += (-5.0 - roadSurfaceY);
                     this.forestRoadSurfaceY = -5.0;
                 } else {
@@ -3598,7 +3614,6 @@ class DuniaErrorEngine {
                 this.forestMapLength = size.z;
                 this.forestMapMeshCount = forestMeshCount;
                 this.forestMapTriangleCount = Math.round(forestTriangleCount);
-                this.forestRoadSurfaceY = roadSurfaceY;
                 this.forestMapGroup = new THREE.Group();
                 this.forestMapGroup.name = 'DUNIA_ERROR_FOREST_GLB';
                 this.forestMapSegments = [];
