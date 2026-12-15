@@ -67,8 +67,8 @@ function apply(){
 }
 function choose(){
  if(!engine){say('Game belum siap. Tunggu beberapa detik.');return}
- current=objectFor(target.value);
- if(!current){say(target.value==='forest'?'Hutan belum dimuat. Pilih arena Slot 1 di menu game.':'Objek belum tersedia.');return}
+ current=objectFor(el('target').value);
+ if(!current){say(el('target').value==='forest'?'Hutan belum dimuat. Pilih arena Slot 1 di menu game.':'Objek belum tersedia.');return}
  const key=el('target').value, v=values(current);baseline[key]=v;for(const obj of linkedObjects(key))baseByObject.set(obj,{x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x});writeControls(v);say('Objek terpilih: '+el('target').options[el('target').selectedIndex].text);
 }
 function syncEngine(){engine=getEngine();if(!engine)return false;try{engine.setArena('slot-1')}catch(e){}say('Game terhubung. Hutan GLB sedang disiapkan…');setTimeout(()=>{engine=getEngine();choose()},2200);return true}
