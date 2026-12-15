@@ -3552,12 +3552,16 @@ class DuniaErrorEngine {
                     // Median mengabaikan satu-dua titik tanah/objek samping yang menyimpang.
                     if (rowHits.length >= 3) roadSamples.push(median(rowHits));
                 }
-                const roadSurfaceY = median(roadSamples);
+                // Gunakan titik jalan TERPOTONG PALING TINGGI sepanjang GLB,
+                // bukan median seluruh panjang. Dengan begitu tidak ada ujung jalan
+                // GLB yang naik melewati jalan gameplay akibat kemiringan model.
+                const roadSurfaceY = roadSamples.length ? Math.max(...roadSamples) : null;
                 if (Number.isFinite(roadSurfaceY)) {
-                    // Turunkan seluruh GLB agar jalan hutan berada 0.5 m di bawah jalan gameplay.
-                    // Jalan gameplay asli tetap pada Y=0 dan menjadi permukaan paling atas.
-                    source.position.y += (-0.5 - roadSurfaceY);
-                    this.forestRoadSurfaceY = -0.5;
+                    // Turunkan seluruh GLB dengan satu offset yang seragam.
+                    // Titik tertinggi jalan GLB menjadi Y=-1.0; seluruh sisanya
+                    // otomatis tetap di bawah jalan gameplay asli pada Y=0.
+                    source.position.y += (-1.0 - roadSurfaceY);
+                    this.forestRoadSurfaceY = -1.0;
                 } else {
                     // Jangan geser GLB secara spekulatif jika permukaan aspal tidak ditemukan.
                     this.forestRoadSurfaceY = null;
