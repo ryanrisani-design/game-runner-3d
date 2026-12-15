@@ -40,7 +40,7 @@ button,select,input{font:inherit}button,select{border:1px solid #475569;backgrou
 <script>
 const frame=document.getElementById('game'), statusEl=document.getElementById('status');
 const ids=['x','y','z','scale']; const el=id=>document.getElementById(id); let engine=null, current=null, baseline={}; const baseByObject=new WeakMap(); let savedConfig={version:2,objects:{}}; try{const old=JSON.parse(localStorage.getItem('duniaErrorVisualConfigV2')||'null');if(old&&old.objects)savedConfig=old;}catch(e){}
-const defaults={road:{x:0,y:-.3,z:80,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
+const defaults={road:{x:0,y:-.3,z:0,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
 function say(t){statusEl.textContent=t}
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
 function objectFor(key){
@@ -62,7 +62,8 @@ function apply(){
  if(!current)return;
  const key=el('target').value, v={x:+el('x').value,y:+el('y').value,z:+el('z').value,s:+el('scale').value};
  const start=baseline[key]||values(current), dx=v.x-start.x,dy=v.y-start.y,dz=v.z-start.z,ratio=v.s/(start.s||1);
- for(const obj of linkedObjects(key)){if(!obj)continue;const b=baseByObject.get(obj)||{x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x};obj.position.set(b.x+dx,b.y+dy,b.z+dz);obj.scale.set(b.s*ratio,b.s*ratio,b.s*ratio)}
+ if(key==='road'&&engine)engine.roadEditorZOffset=dz;
+ for(const obj of linkedObjects(key)){if(!obj)continue;const b=baseByObject.get(obj)||{x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x};obj.position.set(b.x+dx,b.y+dy,key==='road'?b.z:b.z+dz);obj.scale.set(b.s*ratio,b.s*ratio,b.s*ratio)}
  readControls();
 }
 function choose(){
@@ -78,8 +79,8 @@ ids.forEach(id=>document.getElementById(id).addEventListener('input',apply));
 el('refresh').onclick=choose;
 el('toggle').onclick=()=>{el('panel').classList.toggle('collapsed');el('toggle').textContent=el('panel').classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
 function configForCurrent(){
- const key=el('target').value, b=baseline[key]||defaults[key], actual=values(current), v=key==='road'?{...actual,z:b.z}:actual;
- return {x:+(v.x-b.x).toFixed(3),y:+(v.y-b.y).toFixed(3),z:key==='road'?0:+(v.z-b.z).toFixed(3),scale:+(v.s/(b.s||1)).toFixed(3)};
+ const key=el('target').value, b=baseline[key]||defaults[key], actual=values(current), v=key==='road'?{...actual,z:engine.roadEditorZOffset||0}:actual;
+ return {x:+(v.x-b.x).toFixed(3),y:+(v.y-b.y).toFixed(3),z:+(v.z-b.z).toFixed(3),scale:+(v.s/(b.s||1)).toFixed(3)};
 }
 document.getElementById('save').onclick=()=>{if(!current)return;savedConfig.objects[el('target').value]=configForCurrent();localStorage.setItem('duniaErrorVisualConfigV2',JSON.stringify(savedConfig));say('Tersimpan: '+el('target').options[el('target').selectedIndex].text+' (offset stabil).');};
 document.getElementById('reset').onclick=()=>{if(!current)return;const d=baseline[el('target').value]||defaults[el('target').value];writeControls(d);apply();say('Objek dikembalikan ke posisi awal editor.')};
