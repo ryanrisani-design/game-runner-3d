@@ -3390,10 +3390,14 @@ class DuniaErrorEngine {
 
     buildWorld() {
         // Jalan Aspal Stylized dengan Trotoar & Marka Jalan
-        this.roadMat = StylizedGeo.mat(0x334155, 'rubber');
+        this.roadMat = StylizedGeo.mat(0x526477, 'rubber');
+        this.roadMat.roughness = 0.92;
+        this.roadMat.emissive = new THREE.Color(0x18232e);
+        this.roadMat.emissiveIntensity = 0.22;
         this.roadMesh = new THREE.Mesh(StylizedGeo.createRoundedBox(11.4, 0.6, 280, 0.12, 3), this.roadMat);
         this.roadMesh.position.set(0, -0.3, 80);
         this.roadMesh.receiveShadow = true;
+        this.roadMesh.renderOrder = 2;
         this.scene.add(this.roadMesh);
 
         // Trotoar Kiri & Kanan
@@ -3405,10 +3409,12 @@ class DuniaErrorEngine {
         this.scene.add(this.curbL, this.curbR);
 
         // Garis Pembatas 3 Jalur
-        const lineMat = StylizedGeo.mat(0xfef08a, 'plastic');
-        this.lineLeft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 280), lineMat);
+        const lineMat = StylizedGeo.mat(0xffffff, 'plastic');
+        lineMat.emissive = new THREE.Color(0x665522);
+        lineMat.emissiveIntensity = 0.28;
+        this.lineLeft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.64, 280), lineMat);
         this.lineLeft.position.set(-1.6, -0.28, 80);
-        this.lineRight = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.64, 280), lineMat);
+        this.lineRight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.64, 280), lineMat);
         this.lineRight.position.set(1.6, -0.28, 80);
         this.scene.add(this.lineLeft, this.lineRight);
 
