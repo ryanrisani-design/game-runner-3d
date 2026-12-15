@@ -33,7 +33,7 @@ button,select,input{font:inherit}button,select{border:1px solid #475569;backgrou
   <div class="field"><label>Z <b id="vz">0.00</b></label><input id="z" type="range" min="-100" max="300" step="1" value="0"></div>
   <div class="field"><label>Ukuran <b id="vs">1.00</b></label><input id="scale" type="range" min=".2" max="3" step=".05" value="1"></div>
  </div>
- <div class="actions"><button class="primary" id="save">Terapkan sesi ini</button><button id="export">Ekspor JSON</button><button class="warn" id="reset">Reset objek</button></div>
+ <div class="field" style="margin-top:10px"><label for="github-token">GitHub Token <span>tidak disimpan</span></label><input id="github-token" type="password" autocomplete="off" placeholder="Tempel token GitHub di sini" style="width:100%;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;padding:9px;user-select:text"></div><div class="actions"><button class="primary" id="save">Terapkan sesi ini</button><button class="primary" id="save-github">Simpan ke GitHub</button><button id="export">Ekspor JSON</button><button class="warn" id="reset">Reset objek</button></div>
  <div id="status">Menunggu game selesai dimuat…</div>
  <div class="note">Catatan: ini prototipe editor. Pilih arena Slot 1 di game untuk memuat hutan GLB. Saat permainan berjalan, sistem gameplay dapat menggerakkan kembali karakter dan jalan.</div>
 </section>
@@ -82,7 +82,29 @@ function configForCurrent(){
  const key=el('target').value;
  return {x:+el('x').value,y:+el('y').value,z:+el('z').value,scale:+el('scale').value};
 }
-document.getElementById('save').onclick=()=>{if(!current)return;savedConfig.objects[el('target').value]=configForCurrent();say('Pengaturan hanya aktif di sesi ini. Tidak disimpan di HP. Gunakan Ekspor JSON jika ingin menyimpan file sendiri.');};
+async function saveConfigToGitHub(){
+ const token=el('github-token').value.trim();
+ if(!token){say('Tempel GitHub Token terlebih dahulu.');return}
+ if(!current){say('Pilih objek yang akan disimpan.');return}
+ savedConfig.objects[el('target').value]=configForCurrent();
+ const button=el('save-github');button.disabled=true;button.textContent='Menyimpan…';
+ try{
+  const api='https://api.github.com/repos/ryanrisani-design/game-runner-3d/contents/visual-config.json';
+  const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  let sha=null;
+  const existing=await fetch(api,{headers});
+  if(existing.status===200){const data=await existing.json();sha=data.sha}else if(existing.status!==404){throw new Error('Gagal membaca file GitHub ('+existing.status+'). Periksa token dan izin Contents.')}
+  const bytes=new TextEncoder().encode(JSON.stringify(savedConfig,null,2));
+  let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));
+  const body={message:'Update visual editor configuration',content:btoa(binary),branch:'main'};if(sha)body.sha=sha;
+  const response=await fetch(api,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const result=await response.json();if(!response.ok)throw new Error(result.message||'GitHub menolak penyimpanan ('+response.status+').');
+  say('Berhasil! visual-config.json sudah masuk GitHub. Game akan membaca pengaturan ini saat dibuka ulang.');
+  el('github-token').value='';
+ }catch(error){say('Gagal simpan: '+error.message)}finally{button.disabled=false;button.textContent='Simpan ke GitHub'}
+}
+document.getElementById('save').onclick=()=>{if(!current)return;savedConfig.objects[el('target').value]=configForCurrent();say('Pengaturan diterapkan pada sesi editor ini. Klik Simpan ke GitHub agar masuk ke game.');};
+el('save-github').onclick=saveConfigToGitHub;
 document.getElementById('reset').onclick=()=>{if(!current)return;const d=defaults[el('target').value];writeControls(d);apply();say('Objek dikembalikan ke posisi awal editor.')};
 document.getElementById('export').onclick=()=>{if(current)savedConfig.objects[el('target').value]=configForCurrent();const blob=new Blob([JSON.stringify(savedConfig,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('JSON semua objek tersimpan diekspor.');};
 </script>
