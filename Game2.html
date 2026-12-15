@@ -3554,8 +3554,10 @@ class DuniaErrorEngine {
                 }
                 const roadSurfaceY = median(roadSamples);
                 if (Number.isFinite(roadSurfaceY)) {
-                    source.position.y -= roadSurfaceY;
-                    this.forestRoadSurfaceY = roadSurfaceY;
+                    // Angkat seluruh GLB 0.5 m dari hasil deteksi agar aspal tidak tenggelam.
+                    // Jalan gameplay asli tetap pada Y=0.
+                    source.position.y += (0.5 - roadSurfaceY);
+                    this.forestRoadSurfaceY = 0.5;
                 } else {
                     // Jangan geser GLB secara spekulatif jika permukaan aspal tidak ditemukan.
                     this.forestRoadSurfaceY = null;
