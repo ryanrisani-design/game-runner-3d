@@ -3409,6 +3409,22 @@ class DuniaErrorEngine {
                     obj.scale.multiplyScalar(scale);
                 });
             }
+            const player = objects.player;
+            if (player && this.player && this.player.rig && this.player.rig.mesh) {
+                const mesh = this.player.rig.mesh;
+                mesh.position.x += Number(player.x) || 0;
+                mesh.position.y += Number(player.y) || 0;
+                mesh.position.z += Number(player.z) || 0;
+                mesh.scale.multiplyScalar(Number(player.scale) || 1);
+            }
+            const monster = objects.monster;
+            if (monster && this.monster && this.monster.group) {
+                const group = this.monster.group;
+                group.position.x += Number(monster.x) || 0;
+                group.position.y += Number(monster.y) || 0;
+                group.position.z += Number(monster.z) || 0;
+                group.scale.multiplyScalar(Number(monster.scale) || 1);
+            }
             const forest = objects.forest;
             if (forest) {
                 this.setArena('slot-1');
