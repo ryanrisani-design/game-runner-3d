@@ -3504,33 +3504,51 @@ class DuniaErrorEngine {
                 source.position.z -= center.z;
                 source.updateMatrixWorld(true);
 
-                // Cari permukaan jalan dari beberapa titik di tengah jalur.
-                // Ambil permukaan horizontal terendah yang terdeteksi agar kanopi/pohon
-                // tidak keliru dianggap sebagai lantai.
+                // Set material dua sisi SEBELUM raycast. GLB dengan normal jalan
+                // terbalik tidak akan terdeteksi oleh raycaster jika ini dilakukan sesudahnya.
+                source.traverse(node => {
+                    if (!node.isMesh || !node.material) return;
+                    const mats = Array.isArray(node.material) ? node.material : [node.material];
+                    mats.forEach(mat => { mat.side = THREE.DoubleSide; mat.needsUpdate = true; });
+                });
+
+                // Sampling permukaan pada beberapa jalur X dan sepanjang Z.
+                // Tidak mengasumsikan aspal tepat berada di X=0.
                 const roadRay = new THREE.Raycaster();
-                roadRay.far = size.y + 40;
+                roadRay.far = size.y + 60;
                 const roadSamples = [];
-                const sampleCount = 15;
+                const sampleCount = 19;
+                const xSamples = [-size.x * 0.32, -size.x * 0.22, -size.x * 0.12, 0,
+                                  size.x * 0.12, size.x * 0.22, size.x * 0.32];
                 for (let sample = 0; sample < sampleCount; sample++) {
-                    const z = -size.z * 0.42 + (size.z * 0.84 * sample / (sampleCount - 1));
-                    roadRay.set(new THREE.Vector3(0, size.y + 20, z), new THREE.Vector3(0, -1, 0));
-                    const hits = roadRay.intersectObject(source, true);
-                    const floorHits = hits.filter(hit => {
-                        if (!hit.face) return false;
-                        const normal = hit.face.normal.clone().applyMatrix3(
-                            new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)
-                        );
-                        return normal.y > 0.72 && hit.point.y >= -0.2 && hit.point.y <= 3.5;
-                    });
-                    if (floorHits.length) {
-                        roadSamples.push(Math.min(...floorHits.map(hit => hit.point.y)));
+                    const z = -size.z * 0.44 + (size.z * 0.88 * sample / (sampleCount - 1));
+                    const rowHits = [];
+                    for (const x of xSamples) {
+                        roadRay.set(new THREE.Vector3(x, size.y + 30, z), new THREE.Vector3(0, -1, 0));
+                        const hits = roadRay.intersectObject(source, true);
+                        const floorHits = hits.filter(hit => {
+                            if (!hit.face) return false;
+                            const normal = hit.face.normal.clone().applyMatrix3(
+                                new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)
+                            );
+                            return normal.y > 0.72 && hit.point.y >= -0.5 && hit.point.y <= 8;
+                        });
+                        if (floorHits.length) rowHits.push(Math.min(...floorHits.map(hit => hit.point.y)));
                     }
+                    if (rowHits.length) roadSamples.push(Math.min(...rowHits));
                 }
                 roadSamples.sort((a, b) => a - b);
                 const roadSurfaceY = roadSamples.length
-                    ? roadSamples[Math.floor(roadSamples.length / 2)]
-                    : 0;
-                source.position.y -= roadSurfaceY;
+                    ? roadSamples[Math.floor(roadSamples.length * 0.35)]
+                    : null;
+                if (Number.isFinite(roadSurfaceY)) {
+                    source.position.y -= roadSurfaceY;
+                    this.forestRoadSurfaceY = roadSurfaceY;
+                } else {
+                    // Jangan geser GLB secara spekulatif jika permukaan aspal tidak ditemukan.
+                    this.forestRoadSurfaceY = null;
+                    console.warn('[DUNIA ERROR] Permukaan jalan GLB tidak terdeteksi; jalan bawaan dipakai.');
+                }
                 source.updateMatrixWorld(true);
 
                 let forestMeshCount = 0;
@@ -3611,10 +3629,17 @@ class DuniaErrorEngine {
                 segment.position.z = (this.player ? this.player.z : 0) + 90 + i * this.forestMapLength;
             });
         }
-        [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight, this.grassMesh].forEach(o => { if (o) o.visible = false; });
+        // Jalan bawaan tetap menjadi lantai gameplay yang terjamin terlihat.
+        // GLB dipakai untuk suasana hutan; jangan sembunyikan aspal sebelum
+        // terbukti mesh jalan GLB cocok dengan koordinat karakter.
+        [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight].forEach(o => { if (o) o.visible = true; });
+        if (this.grassMesh) this.grassMesh.visible = false;
         this.sceneryChunks.forEach(o => { o.visible = false; });
         const status = document.getElementById('cc-map-status');
-        if (status) status.textContent = '🌲 Hutan GLB aktif • ' + (this.forestMapMeshCount || 0) + ' mesh • permukaan jalan Y=' + (this.forestRoadSurfaceY || 0).toFixed(2) + ' • segmen tersambung';
+        const roadInfo = Number.isFinite(this.forestRoadSurfaceY)
+            ? 'GLB road Y=' + this.forestRoadSurfaceY.toFixed(2)
+            : 'aspal bawaan aktif';
+        if (status) status.textContent = '🌲 Hutan GLB aktif • ' + (this.forestMapMeshCount || 0) + ' mesh • ' + roadInfo + ' • jalan gameplay tetap terlihat';
     }
 
     setArenaTheme(theme) {
