@@ -3498,24 +3498,75 @@ class DuniaErrorEngine {
                 bounds.getSize(size);
                 bounds.getCenter(center);
                 if (!Number.isFinite(size.z) || size.z < 10) throw new Error('Ukuran panjang GLB tidak valid');
+                // Pusatkan model pada sumbu jalan dan ratakan dasar model sementara.
                 source.position.x -= center.x;
                 source.position.y -= bounds.min.y;
                 source.position.z -= center.z;
                 source.updateMatrixWorld(true);
+
+                // Cari permukaan jalan dari beberapa titik di tengah jalur.
+                // Ambil permukaan horizontal terendah yang terdeteksi agar kanopi/pohon
+                // tidak keliru dianggap sebagai lantai.
+                const roadRay = new THREE.Raycaster();
+                roadRay.far = size.y + 40;
+                const roadSamples = [];
+                const sampleCount = 15;
+                for (let sample = 0; sample < sampleCount; sample++) {
+                    const z = -size.z * 0.42 + (size.z * 0.84 * sample / (sampleCount - 1));
+                    roadRay.set(new THREE.Vector3(0, size.y + 20, z), new THREE.Vector3(0, -1, 0));
+                    const hits = roadRay.intersectObject(source, true);
+                    const floorHits = hits.filter(hit => {
+                        if (!hit.face) return false;
+                        const normal = hit.face.normal.clone().applyMatrix3(
+                            new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)
+                        );
+                        return normal.y > 0.72 && hit.point.y >= -0.2 && hit.point.y <= 3.5;
+                    });
+                    if (floorHits.length) {
+                        roadSamples.push(Math.min(...floorHits.map(hit => hit.point.y)));
+                    }
+                }
+                roadSamples.sort((a, b) => a - b);
+                const roadSurfaceY = roadSamples.length
+                    ? roadSamples[Math.floor(roadSamples.length / 2)]
+                    : 0;
+                source.position.y -= roadSurfaceY;
+                source.updateMatrixWorld(true);
+
+                let forestMeshCount = 0;
+                let forestTriangleCount = 0;
                 source.traverse((node) => {
                     if (node.isMesh) {
+                        forestMeshCount++;
+                        if (node.geometry && node.geometry.index) {
+                            forestTriangleCount += node.geometry.index.count / 3;
+                        } else if (node.geometry && node.geometry.attributes.position) {
+                            forestTriangleCount += node.geometry.attributes.position.count / 3;
+                        }
                         node.castShadow = false;
                         node.receiveShadow = false;
+                        node.frustumCulled = true;
+                        if (node.geometry && !node.geometry.boundingSphere) node.geometry.computeBoundingSphere();
                         if (node.material) {
                             const mats = Array.isArray(node.material) ? node.material : [node.material];
-                            mats.forEach(mat => { mat.side = THREE.FrontSide; mat.needsUpdate = true; });
+                            mats.forEach(mat => {
+                                // GLB dapat memiliki normal terbalik pada beberapa bidang tipis.
+                                mat.side = THREE.DoubleSide;
+                                mat.needsUpdate = true;
+                            });
                         }
                     }
                 });
+
                 this.forestMapLength = size.z;
+                this.forestMapMeshCount = forestMeshCount;
+                this.forestMapTriangleCount = Math.round(forestTriangleCount);
+                this.forestRoadSurfaceY = roadSurfaceY;
                 this.forestMapGroup = new THREE.Group();
                 this.forestMapGroup.name = 'DUNIA_ERROR_FOREST_GLB';
                 this.forestMapSegments = [];
+                // Dua segmen cukup untuk jalur tanpa putus dan lebih ringan di Android
+                // dibanding menggambar tiga salinan GLB sekaligus.
                 for (let i = 0; i < 2; i++) {
                     const segment = i === 0 ? source : source.clone(true);
                     segment.position.z = i * this.forestMapLength;
@@ -3528,13 +3579,21 @@ class DuniaErrorEngine {
                 this.activateForestMap();
             } catch (error) {
                 this.forestMapLoading = false;
+                this.forestMapActive = false;
+                [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight, this.grassMesh].forEach(o => { if (o) o.visible = true; });
+                this.sceneryChunks.forEach(o => { o.visible = true; });
+                if (document.getElementById('cc-arena-theme')) document.getElementById('cc-arena-theme').value = 'suburb';
                 console.error('[DUNIA ERROR] Hutan GLB gagal dipasang:', error);
-                if (status) status.textContent = '❌ GLB gagal dipasang: ' + error.message;
+                if (status) status.textContent = '❌ GLB gagal dipasang: ' + error.message + ' — arena bawaan dipulihkan.';
             }
         }, undefined, (error) => {
             this.forestMapLoading = false;
+            this.forestMapActive = false;
+            [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight, this.grassMesh].forEach(o => { if (o) o.visible = true; });
+            this.sceneryChunks.forEach(o => { o.visible = true; });
+            if (document.getElementById('cc-arena-theme')) document.getElementById('cc-arena-theme').value = 'suburb';
             console.error('[DUNIA ERROR] Hutan GLB gagal dimuat:', error);
-            if (status) status.textContent = '❌ Gagal memuat GLB. Periksa file aset.';
+            if (status) status.textContent = '❌ Gagal memuat GLB. Arena bawaan dipulihkan; periksa koneksi dan file aset.';
         });
     }
 
@@ -3549,7 +3608,7 @@ class DuniaErrorEngine {
         [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight, this.grassMesh].forEach(o => { if (o) o.visible = false; });
         this.sceneryChunks.forEach(o => { o.visible = false; });
         const status = document.getElementById('cc-map-status');
-        if (status) status.textContent = '🌲 Hutan GLB aktif — jalan bawaan GLB digunakan';
+        if (status) status.textContent = '🌲 Hutan GLB aktif • ' + (this.forestMapMeshCount || 0) + ' mesh • permukaan jalan Y=' + (this.forestRoadSurfaceY || 0).toFixed(2) + ' • segmen tersambung';
     }
 
     setArenaTheme(theme) {
@@ -4320,7 +4379,8 @@ class DuniaErrorEngine {
                     'RENDER: ' + sample.renderMs.toFixed(1) + 'ms\n' +
                     'DRAW CALLS: ' + info.render.calls + ' | TRIANGLES: ' + info.render.triangles + '\n' +
                     'GEOMETRIES: ' + info.memory.geometries + ' | TEXTURES: ' + info.memory.textures + '\n' +
-                    'SCENE ROOTS: ' + this.scene.children.length;
+                    'SCENE ROOTS: ' + this.scene.children.length +
+                    (this.forestMapActive ? ' | FOREST MESHES: ' + (this.forestMapMeshCount || 0) + ' | SEGMENTS: ' + this.forestMapSegments.length : '');
                 sample.frames = 0;
                 sample.startedAt = now;
             }
