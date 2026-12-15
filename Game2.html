@@ -3526,7 +3526,7 @@ class DuniaErrorEngine {
                 const roadRay = new THREE.Raycaster();
                 roadRay.far = size.y + 60;
                 const roadSamples = [];
-                const sampleCount = 25;
+                const sampleCount = 41;
                 const halfRoadProbe = Math.min(5.1, size.x * 0.22);
                 const xSamples = [-1, -0.5, 0, 0.5, 1].map(v => v * halfRoadProbe);
                 const median = values => {
@@ -3535,7 +3535,7 @@ class DuniaErrorEngine {
                     return sorted[Math.floor(sorted.length / 2)];
                 };
                 for (let sample = 0; sample < sampleCount; sample++) {
-                    const z = -size.z * 0.46 + (size.z * 0.92 * sample / (sampleCount - 1));
+                    const z = -size.z * 0.5 + (size.z * sample / (sampleCount - 1));
                     const rowHits = [];
                     for (const x of xSamples) {
                         roadRay.set(new THREE.Vector3(x, size.y + 30, z), new THREE.Vector3(0, -1, 0));
@@ -3560,8 +3560,8 @@ class DuniaErrorEngine {
                     // Turunkan seluruh GLB dengan satu offset yang seragam.
                     // Titik tertinggi jalan GLB menjadi Y=-1.0; seluruh sisanya
                     // otomatis tetap di bawah jalan gameplay asli pada Y=0.
-                    source.position.y += (-3.2 - roadSurfaceY);
-                    this.forestRoadSurfaceY = -3.2;
+                    source.position.y += (-5.0 - roadSurfaceY);
+                    this.forestRoadSurfaceY = -5.0;
                 } else {
                     // Jangan geser GLB secara spekulatif jika permukaan aspal tidak ditemukan.
                     this.forestRoadSurfaceY = null;
