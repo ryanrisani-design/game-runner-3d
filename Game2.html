@@ -4150,7 +4150,7 @@ class DuniaErrorEngine {
         // Jalan gameplay asli harus terus mengikuti pemain di SEMUA arena,
         // termasuk hutan GLB. Sebelumnya jalan hanya digeser di arena non-GLB,
         // sehingga setelah pemain maju sekitar 50 m jalan tertinggal dan hilang.
-        const roadFollowZ = this.player.z + 90;
+        const roadFollowZ = this.player.z + 90 + (this.roadEditorZOffset || 0);
         this.roadMesh.position.z = roadFollowZ;
         this.curbL.position.z = roadFollowZ;
         this.curbR.position.z = roadFollowZ;
