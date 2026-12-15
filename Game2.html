@@ -4739,6 +4739,8 @@ window.addEventListener('unhandledrejection', (event) => {
 // 9. EXPORT MODULAR ABSURD GAME HUB API & AUTO-BOOT
 // ----------------------------------------------------------------------------
 const engineInstance = new DuniaErrorEngine();
+// API khusus Visual Editor Dunia Error; tidak mengubah perilaku game saat editor tidak dibuka.
+window.__duniaErrorEngine = engineInstance;
 
 window.MonsterSurvivalGame = {
     init: (container, options) => engineInstance.init(container, options),
