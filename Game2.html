@@ -4147,7 +4147,16 @@ class DuniaErrorEngine {
             this.runAutoBotLogic(dt);
         }
 
-        // Geser jalan dan lingkungan sesuai map aktif.
+        // Jalan gameplay asli harus terus mengikuti pemain di SEMUA arena,
+        // termasuk hutan GLB. Sebelumnya jalan hanya digeser di arena non-GLB,
+        // sehingga setelah pemain maju sekitar 50 m jalan tertinggal dan hilang.
+        const roadFollowZ = this.player.z + 90;
+        this.roadMesh.position.z = roadFollowZ;
+        this.curbL.position.z = roadFollowZ;
+        this.curbR.position.z = roadFollowZ;
+        this.lineLeft.position.z = roadFollowZ;
+        this.lineRight.position.z = roadFollowZ;
+
         if (this.forestMapActive && this.forestMapGroup) {
             for (let i = 0; i < this.forestMapSegments.length; i++) {
                 const segment = this.forestMapSegments[i];
@@ -4155,12 +4164,7 @@ class DuniaErrorEngine {
                 if (behind) segment.position.z += this.forestMapLength * this.forestMapSegments.length;
             }
         } else {
-            this.roadMesh.position.z = this.player.z + 90;
-            this.curbL.position.z = this.player.z + 90;
-            this.curbR.position.z = this.player.z + 90;
-            this.lineLeft.position.z = this.player.z + 90;
-            this.lineRight.position.z = this.player.z + 90;
-            this.grassMesh.position.z = this.player.z + 90;
+            this.grassMesh.position.z = roadFollowZ;
             for (const chunk of this.sceneryChunks) {
                 if (chunk.position.z < this.player.z - 22) chunk.position.z += 24 * 11.5;
             }
