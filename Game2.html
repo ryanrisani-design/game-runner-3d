@@ -2488,7 +2488,7 @@ class MonsterAI {
         // sehingga monster mengejar dari BELAKANG pemain pada posisi Z = playerZ - distanceBehind,
         // menghadap ke +Z (rotasi Y = 0)!
         // Beri ground clearance kecil pada kaki monster.
-        this.group.position.set(this.x, this.y + 0.18, playerZ - this.distanceBehind);
+        this.group.position.set(this.x, this.y + 0.55, playerZ - this.distanceBehind);
         this.group.rotation.y = 0;
     }
 }
@@ -2902,7 +2902,7 @@ class PlayerController {
         if (this.rig) {
             const m = this.rig.mesh;
             // Offset kecil agar telapak kaki tidak masuk ke permukaan aspal GLB/native.
-            m.position.set(this.x, this.y + 0.18, this.z);
+            m.position.set(this.x, this.y + 0.55, this.z);
             m.rotation.y = 0; // Menghadap kamera!
 
             const baseS = this.rig.baseScale * (this.isGiant ? 2.0 : 1.0);
@@ -2922,7 +2922,7 @@ class PlayerController {
             } else if (this.slideTimer > 0) {
                 // Animasi meluncur (Slide) melewati rintangan tinggi
                 m.rotation.x = -1.15;
-                m.position.y = 0.45;
+                m.position.y = this.y + 0.80;
                 m.scale.set(baseS * 1.12, baseS * 0.78, baseS * 1.12);
             } else {
                 m.rotation.x = 0;
@@ -2944,7 +2944,7 @@ class PlayerController {
 
                     if (eventDirector.hasEvent('swimming_pool')) {
                         m.rotation.x = 0.85;
-                        m.position.y = 0.42 + Math.sin(runT) * 0.14;
+                        m.position.y = this.y + 0.80 + Math.sin(runT) * 0.14;
                     }
 
                     this.stepTimer += dt * (currentSpeed / 18);
