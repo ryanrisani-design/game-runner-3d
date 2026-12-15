@@ -2487,7 +2487,8 @@ class MonsterAI {
         // PENTING: Dalam Front-Facing Chase Camera, pemain berlari ke arah +Z (menuju kamera),
         // sehingga monster mengejar dari BELAKANG pemain pada posisi Z = playerZ - distanceBehind,
         // menghadap ke +Z (rotasi Y = 0)!
-        this.group.position.set(this.x, this.y, playerZ - this.distanceBehind);
+        // Beri ground clearance kecil pada kaki monster.
+        this.group.position.set(this.x, this.y + 0.18, playerZ - this.distanceBehind);
         this.group.rotation.y = 0;
     }
 }
@@ -2900,7 +2901,8 @@ class PlayerController {
         // Animasi Karakter Menghadap +Z (Ke arah Front-Facing Camera)
         if (this.rig) {
             const m = this.rig.mesh;
-            m.position.set(this.x, this.y, this.z);
+            // Offset kecil agar telapak kaki tidak masuk ke permukaan aspal GLB/native.
+            m.position.set(this.x, this.y + 0.18, this.z);
             m.rotation.y = 0; // Menghadap kamera!
 
             const baseS = this.rig.baseScale * (this.isGiant ? 2.0 : 1.0);
