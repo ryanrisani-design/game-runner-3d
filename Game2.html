@@ -258,16 +258,16 @@
                         <option value="candy">🍭 Dunia Permen</option>
                     </optgroup>
                     <optgroup label="SLOT MAP TAMBAHAN — SIAP DIISI">
-                        <option value="slot-1" disabled>＋ Slot Map 1 — Kosong</option>
-                        <option value="slot-2" disabled>＋ Slot Map 2 — Kosong</option>
-                        <option value="slot-3" disabled>＋ Slot Map 3 — Kosong</option>
-                        <option value="slot-4" disabled>＋ Slot Map 4 — Kosong</option>
-                        <option value="slot-5" disabled>＋ Slot Map 5 — Kosong</option>
-                        <option value="slot-6" disabled>＋ Slot Map 6 — Kosong</option>
-                        <option value="slot-7" disabled>＋ Slot Map 7 — Kosong</option>
-                        <option value="slot-8" disabled>＋ Slot Map 8 — Kosong</option>
-                        <option value="slot-9" disabled>＋ Slot Map 9 — Kosong</option>
-                        <option value="slot-10" disabled>＋ Slot Map 10 — Kosong</option>
+                        <option value="slot-1">＋ Slot Map 1 — Kosong</option>
+                        <option value="slot-2">＋ Slot Map 2 — Kosong</option>
+                        <option value="slot-3">＋ Slot Map 3 — Kosong</option>
+                        <option value="slot-4">＋ Slot Map 4 — Kosong</option>
+                        <option value="slot-5">＋ Slot Map 5 — Kosong</option>
+                        <option value="slot-6">＋ Slot Map 6 — Kosong</option>
+                        <option value="slot-7">＋ Slot Map 7 — Kosong</option>
+                        <option value="slot-8">＋ Slot Map 8 — Kosong</option>
+                        <option value="slot-9">＋ Slot Map 9 — Kosong</option>
+                        <option value="slot-10">＋ Slot Map 10 — Kosong</option>
                     </optgroup>
                 </select>
             </div>
@@ -3449,8 +3449,14 @@ class DuniaErrorEngine {
     }
 
     setArena(value) {
-        this.setArenaTheme(value);
         const status = document.getElementById('cc-map-status');
+        if (value && value.startsWith('slot-')) {
+            if (status) status.textContent = '🧩 Slot map ini masih kosong — pilih arena bawaan untuk bermain.';
+            const selector = document.getElementById('cc-arena-theme');
+            if (selector) selector.value = 'suburb';
+            return;
+        }
+        this.setArenaTheme(value);
         if (status) status.textContent = '🌍 Arena bawaan aktif — jalan dan gameplay tetap';
     }
 
