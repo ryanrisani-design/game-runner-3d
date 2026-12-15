@@ -3375,6 +3375,7 @@ class DuniaErrorEngine {
         this.setupUI();
         this.setupInputs();
         this.setArena('suburb');
+        this.loadSavedVisualConfig();
 
         const resizeHandler = () => this.onResize();
         window.addEventListener('resize', resizeHandler);
@@ -3386,6 +3387,51 @@ class DuniaErrorEngine {
 
         this.lastTime = performance.now();
         this.loop(this.lastTime);
+    }
+
+    async loadSavedVisualConfig() {
+        try {
+            const response = await fetch('./visual-config.json?v=' + Date.now(), { cache: 'no-store' });
+            if (!response.ok) return;
+            const config = await response.json();
+            const objects = config && config.objects ? config.objects : {};
+            const road = objects.road;
+            if (road) {
+                const dx = Number(road.x) || 0;
+                const dy = Number(road.y) || 0;
+                const dz = Number(road.z) || 0;
+                const scale = Number(road.scale) || 1;
+                this.roadEditorZOffset = dz;
+                [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight].forEach((obj) => {
+                    if (!obj) return;
+                    obj.position.x += dx;
+                    obj.position.y += dy;
+                    obj.scale.multiplyScalar(scale);
+                });
+            }
+            const forest = objects.forest;
+            if (forest) {
+                this.setArena('slot-1');
+                const applyForest = () => {
+                    if (!this.forestMapGroup) return false;
+                    this.forestMapGroup.position.x += Number(forest.x) || 0;
+                    this.forestMapGroup.position.y += Number(forest.y) || 0;
+                    this.forestMapGroup.position.z += Number(forest.z) || 0;
+                    this.forestMapGroup.scale.multiplyScalar(Number(forest.scale) || 1);
+                    return true;
+                };
+                if (!applyForest()) {
+                    let attempts = 0;
+                    const waitForForest = () => {
+                        if (applyForest() || ++attempts >= 40) return;
+                        setTimeout(waitForForest, 500);
+                    };
+                    setTimeout(waitForForest, 500);
+                }
+            }
+        } catch (error) {
+            console.warn('[DUNIA ERROR] Konfigurasi visual GitHub tidak dapat dimuat:', error);
+        }
     }
 
     buildWorld() {
