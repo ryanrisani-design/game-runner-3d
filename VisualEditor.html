@@ -93,7 +93,7 @@ async function saveConfigToGitHub(){
   const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   let sha=null;
   const existing=await fetch(api,{headers});
-  if(existing.status===200){const data=await existing.json();sha=data.sha}else if(existing.status!==404){throw new Error('Gagal membaca file GitHub ('+existing.status+'). Periksa token dan izin Contents.')}
+  if(existing.status===200){const data=await existing.json();sha=data.sha;if(data.content){const raw=atob(data.content.replace(/\\s/g,''));const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));const previous=JSON.parse(new TextDecoder().decode(bytes));if(previous&&previous.objects)Object.assign(savedConfig.objects,previous.objects)}}else if(existing.status!==404){throw new Error('Gagal membaca file GitHub ('+existing.status+'). Periksa token dan izin Contents.')}
   const bytes=new TextEncoder().encode(JSON.stringify(savedConfig,null,2));
   let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));
   const body={message:'Update visual editor configuration',content:btoa(binary),branch:'main'};if(sha)body.sha=sha;
