@@ -103,9 +103,20 @@
             pointer-events: none;
             transition: opacity 0.25s ease-out;
         }
-    </style>
+    
+        body.visual-editor #main-menu,
+        body.visual-editor #hud-layer,
+        body.visual-editor #pause-screen,
+        body.visual-editor #gameover-screen,
+        body.visual-editor #creator-panel,
+        body.visual-editor #btn-show-ui,
+        body.visual-editor #cinematic-bars,
+        body.visual-editor #screen-flash { display:none !important; }
+</style>
 </head>
 <body>
+<script>if(new URLSearchParams(location.search).get('visualEditor')==='1')document.body.classList.add('visual-editor');</script>
+
 
 <div id="game-shell">
     <!-- Container Canvas 3D -->
