@@ -3407,6 +3407,8 @@ class DuniaErrorEngine {
             const config = await response.json();
             this.visualConfig = config || {};
             this.visualBaseTransforms = new Map();
+            // Visual Editor mengelola preview sendiri agar transformasi tidak diterapkan dua kali.
+            if (new URLSearchParams(location.search).get('visualEditor') === '1') return;
             if (config && config.version >= 3 && config.maps) {
                 this.applyVisualMapConfig('suburb');
                 return;
@@ -3453,6 +3455,7 @@ class DuniaErrorEngine {
     }
 
     applyVisualMapConfig(mapId) {
+        if (new URLSearchParams(location.search).get('visualEditor') === '1') return;
         if(!this.visualConfig || !this.visualConfig.maps)return;
         if(!this.visualBaseTransforms)this.visualBaseTransforms=new Map();
         const items=this.getVisualEditableObjects();
