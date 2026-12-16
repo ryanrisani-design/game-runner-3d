@@ -3394,60 +3394,72 @@ class DuniaErrorEngine {
             const response = await fetch('./visual-config.json?v=' + Date.now(), { cache: 'no-store' });
             if (!response.ok) return;
             const config = await response.json();
+            this.visualConfig = config || {};
+            this.visualBaseTransforms = new Map();
+            if (config && config.version >= 3 && config.maps) {
+                this.applyVisualMapConfig('suburb');
+                return;
+            }
+            // Migrasi kompatibilitas: format lama tetap berlaku untuk map Kota.
             const objects = config && config.objects ? config.objects : {};
             const road = objects.road;
             if (road) {
-                const dx = Number(road.x) || 0;
-                const dy = Number(road.y) || 0;
-                const dz = Number(road.z) || 0;
+                const dx = Number(road.x) || 0, dy = Number(road.y) || 0, dz = Number(road.z) || 0;
                 const scale = Number(road.scale) || 1;
                 this.roadEditorZOffset = dz;
-                [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight].forEach((obj) => {
+                [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight].forEach(obj => {
                     if (!obj) return;
-                    obj.position.x += dx;
-                    obj.position.y += dy;
+                    obj.position.x += dx; obj.position.y += dy; obj.position.z += dz;
                     obj.scale.multiplyScalar(scale);
                 });
             }
-            const player = objects.player;
-            if (player && this.player && this.player.rig && this.player.rig.mesh) {
-                const mesh = this.player.rig.mesh;
-                mesh.position.x += Number(player.x) || 0;
-                mesh.position.y += Number(player.y) || 0;
-                mesh.position.z += Number(player.z) || 0;
-                mesh.scale.multiplyScalar(Number(player.scale) || 1);
-            }
-            const monster = objects.monster;
-            if (monster && this.monster && this.monster.group) {
-                const group = this.monster.group;
-                group.position.x += Number(monster.x) || 0;
-                group.position.y += Number(monster.y) || 0;
-                group.position.z += Number(monster.z) || 0;
-                group.scale.multiplyScalar(Number(monster.scale) || 1);
-            }
-            const forest = objects.forest;
-            if (forest) {
-                this.setArena('slot-1');
-                const applyForest = () => {
-                    if (!this.forestMapGroup) return false;
-                    this.forestMapGroup.position.x += Number(forest.x) || 0;
-                    this.forestMapGroup.position.y += Number(forest.y) || 0;
-                    this.forestMapGroup.position.z += Number(forest.z) || 0;
-                    this.forestMapGroup.scale.multiplyScalar(Number(forest.scale) || 1);
-                    return true;
-                };
-                if (!applyForest()) {
-                    let attempts = 0;
-                    const waitForForest = () => {
-                        if (applyForest() || ++attempts >= 40) return;
-                        setTimeout(waitForForest, 500);
-                    };
-                    setTimeout(waitForForest, 500);
-                }
-            }
+            ['player','monster'].forEach(key => {
+                const v=objects[key]; if(!v)return;
+                const obj=key==='player'?(this.player&&this.player.rig&&this.player.rig.mesh):(this.monster&&this.monster.group);
+                if(obj){obj.position.x+=Number(v.x)||0;obj.position.y+=Number(v.y)||0;obj.position.z+=Number(v.z)||0;obj.scale.multiplyScalar(Number(v.scale)||1);}
+            });
+            if(objects.forest){this.setArena('slot-1');const apply=()=>{if(!this.forestMapGroup)return false;this.forestMapGroup.position.x+=Number(objects.forest.x)||0;this.forestMapGroup.position.y+=Number(objects.forest.y)||0;this.forestMapGroup.position.z+=Number(objects.forest.z)||0;this.forestMapGroup.scale.multiplyScalar(Number(objects.forest.scale)||1);return true;};if(!apply()){let n=0;const wait=()=>{if(!apply()&&++n<40)setTimeout(wait,500)};setTimeout(wait,500);}}
         } catch (error) {
             console.warn('[DUNIA ERROR] Konfigurasi visual GitHub tidak dapat dimuat:', error);
         }
+    }
+
+    getVisualEditableObjects() {
+        const out = [];
+        const add = (id,obj) => { if(obj && obj.isObject3D) out.push({id,obj}); };
+        add('road',this.roadMesh);add('curbL',this.curbL);add('curbR',this.curbR);
+        add('lineLeft',this.lineLeft);add('lineRight',this.lineRight);add('grass',this.grassMesh);
+        (this.sceneryChunks||[]).forEach((obj,i)=>add('scenery-'+i,obj));
+        if(this.player&&this.player.rig)add('player',this.player.rig.mesh);
+        if(this.monster)add('monster',this.monster.group);
+        if(this.forestMapGroup)this.forestMapGroup.traverse(node=>{
+            if(!node.isMesh)return;
+            const path=[];let n=node;
+            while(n&&n!==this.forestMapGroup){path.unshift(n.name||n.type+'-'+(n.parent?n.parent.children.indexOf(n):0));n=n.parent;}
+            add('forest:'+path.join('/'),node);
+        });
+        return out;
+    }
+
+    applyVisualMapConfig(mapId) {
+        if(!this.visualConfig || !this.visualConfig.maps || !this.visualConfig.maps[mapId])return;
+        if(!this.visualBaseTransforms)this.visualBaseTransforms=new Map();
+        const items=this.getVisualEditableObjects();
+        items.forEach(({obj})=>{
+            if(!this.visualBaseTransforms.has(obj)){
+                this.visualBaseTransforms.set(obj,{p:obj.position.clone(),s:obj.scale.clone()});
+            }
+            const base=this.visualBaseTransforms.get(obj);
+            obj.position.copy(base.p);obj.scale.copy(base.s);
+        });
+        const entries=this.visualConfig.maps[mapId].objects||{};
+        items.forEach(({id,obj})=>{
+            const v=entries[id];if(!v)return;
+            const base=this.visualBaseTransforms.get(obj);
+            const scale=Number.isFinite(Number(v.scale))?Number(v.scale):1;
+            obj.position.set(base.p.x+(Number(v.x)||0),base.p.y+(Number(v.y)||0),base.p.z+(Number(v.z)||0));
+            obj.scale.set(base.s.x*scale,base.s.y*scale,base.s.z*scale);
+        });
     }
 
     buildWorld() {
@@ -3542,6 +3554,8 @@ class DuniaErrorEngine {
         [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight, this.grassMesh].forEach(o => { if (o) o.visible = true; });
         this.sceneryChunks.forEach(o => { o.visible = true; });
         this.setArenaTheme(value);
+        this.currentArenaId = value || 'suburb';
+        this.applyVisualMapConfig(this.currentArenaId);
         if (status) status.textContent = '🌍 Arena bawaan aktif — jalan dan gameplay tetap';
     }
 
@@ -3718,6 +3732,7 @@ class DuniaErrorEngine {
 
     activateForestMap() {
         this.forestMapActive = true;
+        this.currentArenaId = 'slot-1';
         if (this.forestMapGroup) {
             this.forestMapGroup.visible = true;
             this.forestMapSegments.forEach((segment, i) => {
@@ -3730,6 +3745,7 @@ class DuniaErrorEngine {
         [this.roadMesh, this.curbL, this.curbR, this.lineLeft, this.lineRight].forEach(o => { if (o) o.visible = true; });
         if (this.grassMesh) this.grassMesh.visible = false;
         this.sceneryChunks.forEach(o => { o.visible = false; });
+        this.applyVisualMapConfig('slot-1');
         const status = document.getElementById('cc-map-status');
         const roadInfo = Number.isFinite(this.forestRoadSurfaceY)
             ? 'GLB road Y=' + this.forestRoadSurfaceY.toFixed(2)
