@@ -1,123 +1,74 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#101827">
-<title>DUNIA ERROR — Visual Editor</title>
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101827"><title>DUNIA ERROR — Visual Editor</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1220;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-#game{position:absolute;inset:0;width:100%;height:100%;border:0;background:#111827}
-#top{position:absolute;top:env(safe-area-inset-top,0);left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#0b1220eF;border-bottom:1px solid #334155}
-h1{font-size:14px;margin:0;letter-spacing:.4px}small{color:#94a3b8;font-size:11px}
-button,select,input{font:inherit}button,select{border:1px solid #475569;background:#1e293b;color:#fff;border-radius:10px;padding:9px 11px}
-#panel{position:absolute;z-index:6;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0));max-height:53%;overflow:auto;background:#101827f5;border:1px solid #475569;border-radius:16px;padding:12px;box-shadow:0 12px 35px #0009;backdrop-filter:blur(12px)}
-#panel.collapsed{display:none}.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.head strong{font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.field{background:#1e293b;border-radius:10px;padding:8px}.field label{display:flex;justify-content:space-between;color:#cbd5e1;font-size:12px;margin-bottom:6px}.field input{width:100%;accent-color:#38bdf8}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{flex:1;min-width:90px}.primary{background:#0369a1;border-color:#0ea5e9}.warn{background:#7f1d1d;border-color:#b91c1c}
-#status{font-size:11px;color:#a7f3d0;margin-top:8px;min-height:16px}.note{font-size:10px;color:#94a3b8;margin-top:8px;line-height:1.4}
-@media(min-width:700px){#panel{left:auto;right:14px;bottom:14px;width:340px;max-height:75%}}
-</style>
-</head>
-<body>
-<iframe id="game" src="./Game2.html?visualEditor=1" allow="autoplay; fullscreen"></iframe>
-<header id="top"><div><h1>🛠️ DUNIA ERROR — VISUAL EDITOR</h1><small>Editor prototipe • game asli Game2.html</small></div><button id="toggle">Sembunyikan panel</button></header>
-<section id="panel">
- <div class="head"><strong>Atur objek 3D</strong><button id="refresh">Muat ulang objek</button></div>
- <select id="target" style="width:100%">
-  <option value="road">Jalan gameplay</option><option value="forest">Hutan GLB</option><option value="player">Karakter pemain</option><option value="monster">Monster</option>
- </select>
- <div class="grid" style="margin-top:10px">
-  <div class="field"><label>X <b id="vx">0.00</b></label><input id="x" type="range" min="-30" max="30" step=".1" value="0"></div>
-  <div class="field"><label>Y <b id="vy">0.00</b></label><input id="y" type="range" min="-15" max="15" step=".1" value="0"></div>
-  <div class="field"><label>Z <b id="vz">0.00</b></label><input id="z" type="range" min="-100" max="300" step="1" value="0"></div>
-  <div class="field"><label>Ukuran <b id="vs">1.00</b></label><input id="scale" type="range" min=".2" max="3" step=".05" value="1"></div>
- </div>
- <div style="margin-top:10px;background:#172554;border:1px solid #2563eb;border-radius:10px;padding:9px"><div style="font-size:12px;color:#bfdbfe">Simpan tanpa token</div><div class="note">Saat menyimpan, GitHub akan membuka halaman konfirmasi. Tekan Submit new issue agar GitHub Actions menyimpan pengaturan ke repo.</div></div><div class="actions"><button class="primary" id="save">Simpan ke GitHub</button><button id="export">Ekspor JSON</button><button class="warn" id="reset">Reset objek</button></div>
- <div id="status">Menunggu game selesai dimuat…</div>
- <div class="note">Catatan: ini prototipe editor. Pilih arena Slot 1 di game untuk memuat hutan GLB. Saat permainan berjalan, sistem gameplay dapat menggerakkan kembali karakter dan jalan.</div>
-</section>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1220;color:#f8fafc;font-family:system-ui,sans-serif;touch-action:manipulation}#game{position:absolute;inset:0;width:100%;height:100%;border:0}#top{position:absolute;z-index:5;top:env(safe-area-inset-top,0);left:0;right:0;padding:9px 12px;background:#0b1220eF;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #334155}h1{font-size:13px;margin:0}small{font-size:10px;color:#94a3b8}button,select,input{font:inherit}button,select{background:#1e293b;color:white;border:1px solid #475569;border-radius:9px;padding:8px}#panel{position:absolute;z-index:6;bottom:calc(9px + env(safe-area-inset-bottom,0));left:9px;right:9px;max-height:47%;overflow:auto;background:#101827f5;border:1px solid #475569;border-radius:15px;padding:11px;box-shadow:0 10px 30px #0009}#panel.hide{display:none}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}.field{background:#1e293b;padding:7px;border-radius:9px;margin-top:8px}.field label{display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;margin-bottom:4px}.field input{width:100%;accent-color:#38bdf8}.actions{display:flex;gap:7px;margin-top:9px}.actions button{flex:1;font-size:11px}.primary{background:#0369a1;border-color:#0ea5e9}.danger{background:#7f1d1d}#status{font-size:11px;color:#a7f3d0;min-height:16px;margin-top:8px}.hint{font-size:10px;color:#94a3b8;line-height:1.4;margin-top:6px}@media(min-width:700px){#panel{left:auto;right:14px;bottom:14px;width:350px;max-height:75%}}
+</style></head><body>
+<iframe id="game" src="./Game2.html?visualEditor=1" allow="autoplay;fullscreen"></iframe>
+<header id="top"><div><h1>🛠️ DUNIA ERROR — EDITOR SENTUH</h1><small>Sentuh objek 3D lalu geser untuk memindahkan</small></div><button id="toggle">Sembunyikan</button></header>
+<section id="panel"><div class="row"><select id="map"><option value="suburb">Kota</option><option value="sunset">Senja</option><option value="candy">Permen</option><option value="slot-1">Hutan GLB</option></select><button id="refresh">Muat ulang</button></div>
+<div style="font-size:12px;margin-top:8px">Objek: <b id="selected">Belum dipilih — sentuh objek di map</b></div>
+<div class="field"><label>X <b id="vx">0.00</b></label><input id="x" type="range" min="-80" max="80" step=".1" value="0"></div><div class="field"><label>Y <b id="vy">0.00</b></label><input id="y" type="range" min="-30" max="30" step=".1" value="0"></div><div class="field"><label>Z <b id="vz">0.00</b></label><input id="z" type="range" min="-300" max="300" step=".5" value="0"></div><div class="field"><label>Ukuran <b id="vs">1.00</b></label><input id="scale" type="range" min=".1" max="5" step=".05" value="1"></div>
+<div class="actions"><button class="primary" id="save">Simpan ke GitHub</button><button id="export">Ekspor JSON</button><button class="danger" id="reset">Reset objek</button></div>
+<div id="status">Menunggu game dimuat…</div><div class="hint">Pilih map terlebih dahulu. Setiap map dan setiap objek memiliki data edit sendiri. Geser objek di layar; gunakan slider untuk posisi presisi. Simpan membuka konfirmasi GitHub tanpa token.</div></section>
 <script>
-const frame=document.getElementById('game'), statusEl=document.getElementById('status');
-const ids=['x','y','z','scale'];
-const GH_REPO='ryanrisani-design/game-runner-3d', GH_BRANCH='main', GH_PATH='visual-config.json';
-let engine=null,current=null,baseObjects={},saved={};
-const defaults={road:{x:0,y:0,z:0,s:1},forest:{x:0,y:0,z:0,s:1},player:{x:0,y:0,z:0,s:1},monster:{x:0,y:0,z:0,s:1}};
-const el=id=>document.getElementById(id);
-function say(t){statusEl.textContent=t}
-async function readSaved(){try{const r=await fetch('https://raw.githubusercontent.com/'+GH_REPO+'/'+GH_BRANCH+'/'+GH_PATH+'?v='+Date.now(),{cache:'no-store'});if(r.ok){const c=await r.json();saved={};Object.keys(c.objects||{}).forEach(k=>{const v=c.objects[k];saved[k]={x:+v.x||0,y:+v.y||0,z:+v.z||0,s:+v.scale||1};});say('Konfigurasi terbaru dimuat dari GitHub.');}else if(r.status===404){saved={};say('Belum ada konfigurasi di GitHub.');}else throw Error('HTTP '+r.status);}catch(e){saved={};say('Gagal membaca GitHub: '+e.message);}if(engine)choose();}
-function encodeB64(t){const a=new TextEncoder().encode(t);let b='';a.forEach(x=>b+=String.fromCharCode(x));return btoa(b);}
-async function saveToGitHub(){if(!current){say('Pilih objek dahulu.');return;}saved[el('target').value]=currentValues();const config={version:2,objects:{}};Object.keys(saved).forEach(k=>{const v=saved[k];config.objects[k]={x:v.x,y:v.y,z:v.z,scale:v.s};});const title='[VISUAL-CONFIG] Simpan pengaturan visual';const body='Pengaturan visual dari Visual Editor.\n\nKirim issue ini agar GitHub Actions menyimpan konfigurasi.\n\n<!-- DUNIA_ERROR_CONFIG\n'+JSON.stringify(config,null,2)+'\n-->';const url='https://github.com/'+GH_REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);say('Membuka halaman konfirmasi GitHub…');window.open(url,'_blank');}
+const frame=document.getElementById('game'),$=id=>document.getElementById(id),GH='ryanrisani-design/game-runner-3d',branch='main';
+let engine=null,mapId='suburb',selected=null,selectedId='',base=null,config={version:3,maps:{}},helper=null,drag=null,ray=null,plane=null,offset=null,rendererCanvas=null;
+const mapNames={suburb:'Kota',sunset:'Senja',candy:'Permen','slot-1':'Hutan GLB'};
+function say(t){$('status').textContent=t}
+function vec(v){return {x:v.x,y:v.y,z:v.z}}
+function ensureMap(id){if(!config.maps[id])config.maps[id]={objects:{}};if(!config.maps[id].objects)config.maps[id].objects={};return config.maps[id].objects}
+function stableObjects(){
+ const a=[];
+ const add=(id,name,obj)=>{if(obj&&obj.isObject3D)a.push({id,name,obj})};
+ add('road','Jalan aspal',engine.roadMesh);add('curbL','Trotoar kiri',engine.curbL);add('curbR','Trotoar kanan',engine.curbR);add('lineLeft','Marka kiri',engine.lineLeft);add('lineRight','Marka kanan',engine.lineRight);add('grass','Rumput',engine.grassMesh);
+ (engine.sceneryChunks||[]).forEach((o,i)=>add('scenery-'+i,(i%2?'Pohon ':'Rumah ')+(Math.floor(i/2)+1),o));
+ if(engine.player&&engine.player.rig)add('player','Karakter pemain',engine.player.rig.mesh);
+ if(engine.monster)add('monster','Monster',engine.monster.group);
+ if(mapId==='slot-1'&&engine.forestMapGroup){
+   engine.forestMapGroup.traverse((o)=>{if(o.isMesh){const path=[];let n=o;while(n&&n!==engine.forestMapGroup){path.unshift(n.name||n.type+'-'+n.parent.children.indexOf(n));n=n.parent}add('forest:'+path.join('/'),'Hutan • '+(o.name||'bagian objek'),o)}});
+ }
+ return a;
+}
+function getBase(obj){return {p:vec(obj.position),s:vec(obj.scale),r:vec(obj.rotation)}}
+function applySaved(entry){
+ if(!selected||!base)return;
+ const p=entry||{x:0,y:0,z:0,scale:1};
+ selected.position.set(base.p.x+(+p.x||0),base.p.y+(+p.y||0),base.p.z+(+p.z||0));
+ selected.scale.set(base.s.x*(Number.isFinite(+p.scale)?+p.scale:1),base.s.y*(Number.isFinite(+p.scale)?+p.scale:1),base.s.z*(Number.isFinite(+p.scale)?+p.scale:1));
+ selected.updateMatrixWorld(true);syncControls(entry||{x:0,y:0,z:0,scale:1});
+}
+function entryNow(){if(!selected||!base)return null;return {x:+$('x').value,y:+$('y').value,z:+$('z').value,scale:+$('scale').value}}
+function syncControls(v){$('x').value=v.x;$('y').value=v.y;$('z').value=v.z;$('scale').value=v.scale;['x','y','z'].forEach(k=>$('v'+k).textContent=(+v[k]).toFixed(2));$('vs').textContent=(+v.scale).toFixed(2)}
+function saveCurrent(){if(selected&&selectedId)ensureMap(mapId)[selectedId]=entryNow()}
+function setSelection(item){
+ if(helper&&engine.scene)engine.scene.remove(helper);selected=item.obj;selectedId=item.id;base=getBase(selected);
+ const v=ensureMap(mapId)[selectedId]||{x:0,y:0,z:0,scale:1};applySaved(v);
+ helper=new frame.contentWindow.THREE.BoxHelper(selected,0x38bdf8);engine.scene.add(helper);
+ $('selected').textContent=item.name;say('Terpilih: '+item.name+' • map '+mapNames[mapId]);
+}
+function switchMap(id){
+ saveCurrent();mapId=id;engine.setArena(id);
+ const finish=()=>{engine=getEngine();if(!engine)return;selected=null;selectedId='';base=null;if(helper){engine.scene.remove(helper);helper=null}$('selected').textContent='Belum dipilih — sentuh objek di map';say('Map '+mapNames[id]+' aktif. Sentuh objek yang ingin diedit.')};
+ if(id==='slot-1'){let tries=0;const wait=()=>{if(engine&&engine.forestMapLoaded){finish();applyMapConfig();return}if(++tries<60)setTimeout(wait,300);else say('Hutan belum selesai dimuat. Periksa koneksi aset.')};wait()}else{finish();applyMapConfig()}
+}
+function applyMapConfig(){
+ const items=stableObjects(),entries=ensureMap(mapId);
+ items.forEach(it=>{const v=entries[it.id];if(!v)return;const b=getBase(it.obj);it.obj.position.set(b.p.x+(+v.x||0),b.p.y+(+v.y||0),b.p.z+(+v.z||0));const sc=Number.isFinite(+v.scale)?+v.scale:1;it.obj.scale.set(b.s.x*sc,b.s.y*sc,b.s.z*sc)});
+}
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
-function objectFor(key){
- if(!engine)return null;
- if(key==='road')return engine.roadMesh;
- if(key==='forest')return engine.forestMapGroup;
- if(key==='player')return engine.player&&engine.player.rig&&engine.player.rig.mesh;
- if(key==='monster')return engine.monster&&engine.monster.group;
- return null;
-}
-function linkedObjects(key){
- if(key!=='road')return [current];
- return [engine.roadMesh,engine.curbL,engine.curbR,engine.lineLeft,engine.lineRight].filter(Boolean);
-}
-function captureBase(key){
- const objs=linkedObjects(key);
- if(!objs.length||!objs[0])return null;
- return objs.map(o=>({obj:o,x:o.position.x,y:o.position.y,z:o.position.z,sx:o.scale.x,sy:o.scale.y,sz:o.scale.z}));
-}
-function readValues(obj){return {x:obj.position.x,y:obj.position.y,z:obj.position.z,s:obj.scale.x}}
-function readControls(){
- el('vx').textContent=(+el('x').value).toFixed(2);
- el('vy').textContent=(+el('y').value).toFixed(2);
- el('vz').textContent=(+el('z').value).toFixed(2);
- el('vs').textContent=(+el('scale').value).toFixed(2);
-}
-function writeControls(v){
- el('x').value=v.x;el('y').value=v.y;el('z').value=v.z;el('scale').value=v.s;readControls();
-}
-function currentValues(){return {x:+el('x').value,y:+el('y').value,z:+el('z').value,s:+el('scale').value}}
-function apply(){
- if(!current)return;
- const v=currentValues(), bases=baseObjects[target.value]||[];
- bases.forEach(b=>{b.obj.position.set(b.x+v.x,b.y+v.y,b.z+v.z);b.obj.scale.set(b.sx*v.s,b.sy*v.s,b.sz*v.s)});
- readControls();
-}
-function choose(){
- if(!engine){say('Game belum siap. Tunggu beberapa detik.');return}
- current=objectFor(el('target').value);
- if(!current){say(el('target').value==='forest'?'Hutan belum dimuat. Pilih arena Slot 1 di menu game.':'Objek belum tersedia.');return}
- baseObjects[el('target').value]=captureBase(el('target').value);
- const v=saved[el('target').value]||defaults[el('target').value];
- writeControls(v);apply();
- say('Objek terpilih: '+el('target').options[el('target').selectedIndex].text);
-}
-function syncEngine(){
- engine=getEngine();if(!engine)return false;
- try{engine.setArena('slot-1')}catch(e){}
- say('Game terhubung. Hutan GLB sedang disiapkan…');
- setTimeout(()=>{engine=getEngine();choose()},1800);
- return true;
-}
-frame.addEventListener('load',()=>{let n=0;const timer=setInterval(()=>{n++;if(syncEngine()||n>40)clearInterval(timer)},500)});
-el('target').addEventListener('change',choose);
-ids.forEach(id=>el(id).addEventListener('input',apply));
-el('refresh').onclick=()=>{engine=getEngine();choose()};
-el('toggle').onclick=()=>{el('panel').classList.toggle('collapsed');el('toggle').textContent=el('panel').classList.contains('collapsed')?'Tampilkan panel':'Sembunyikan panel'};
-el('save').onclick=saveToGitHub;
-el('reset').onclick=()=>{
- if(!current)return;
- const key=el('target').value;writeControls(defaults[key]);apply();delete saved[key];
- say('Objek direset pada pratinjau. Tekan Simpan ke GitHub untuk menerbitkan reset.');
-};
-el('export').onclick=()=>{
- if(current)saved[el('target').value]=currentValues();
- const config={version:1,objects:{}};
- Object.keys(saved).forEach(k=>{const v=saved[k];config.objects[k]={x:v.x,y:v.y,z:v.z,scale:v.s}});
- const blob=new Blob([JSON.stringify(config,null,2)],{type:'application/json'});
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
- say('File JSON berhasil diekspor.');
-};
+async function readSaved(){try{const r=await fetch('https://raw.githubusercontent.com/'+GH+'/main/visual-config.json?v='+Date.now(),{cache:'no-store'});if(r.ok){const c=await r.json();if(c.version>=3&&c.maps)config=c;else{config={version:3,maps:{suburb:{objects:{}}}};Object.entries(c.objects||{}).forEach(([k,v])=>config.maps.suburb.objects[k]={x:+v.x||0,y:+v.y||0,z:+v.z||0,scale:Number.isFinite(+v.scale)?+v.scale:1})}say('Konfigurasi GitHub dimuat. Pengaturan jalan lama dipindahkan ke map Kota.')}else say('Belum ada konfigurasi tersimpan.')}catch(e){say('Tidak bisa membaca konfigurasi: '+e.message)}}
+function encodeB64(t){const a=new TextEncoder().encode(t);let b='';a.forEach(x=>b+=String.fromCharCode(x));return btoa(b)}
+function saveGitHub(){saveCurrent();const title='[VISUAL-CONFIG] Simpan pengaturan visual';const body='Pengaturan visual editor per map. Kirim issue ini agar GitHub Actions menyimpan konfigurasi.\n\n<!-- DUNIA_ERROR_CONFIG\n'+JSON.stringify(config,null,2)+'\n-->';const url='https://github.com/'+GH+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);say('Membuka konfirmasi GitHub…');window.open(url,'_blank')}
+function exportJSON(){saveCurrent();const blob=new Blob([JSON.stringify(config,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('JSON berhasil diekspor.')}
+function chooseAt(clientX,clientY){if(!engine||!rendererCanvas)return;const T=frame.contentWindow.THREE,rect=rendererCanvas.getBoundingClientRect();const mouse=new T.Vector2(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);ray.setFromCamera(mouse,engine.camera);const hits=ray.intersectObjects(stableObjects().map(x=>x.obj),true);if(!hits.length)return;let hit=hits[0].object;let item=stableObjects().find(x=>x.obj===hit);while(!item&&hit.parent){hit=hit.parent;item=stableObjects().find(x=>x.obj===hit)}if(item)setSelection(item)}
+function startDrag(x,y){if(!selected)return;const T=frame.contentWindow.THREE,rect=rendererCanvas.getBoundingClientRect(),mouse=new T.Vector2(((x-rect.left)/rect.width)*2-1,-((y-rect.top)/rect.height)*2+1);ray.setFromCamera(mouse,engine.camera);plane.setFromNormalAndCoplanarPoint(engine.camera.getWorldDirection(new T.Vector3()),selected.getWorldPosition(new T.Vector3()));const point=new T.Vector3();if(ray.ray.intersectPlane(plane,point)){drag={point:point.clone(),position:selected.position.clone()}}}
+function moveDrag(x,y){if(!drag||!selected)return;const T=frame.contentWindow.THREE,rect=rendererCanvas.getBoundingClientRect(),mouse=new T.Vector2(((x-rect.left)/rect.width)*2-1,-((y-rect.top)/rect.height)*2+1);ray.setFromCamera(mouse,engine.camera);const point=new T.Vector3();if(ray.ray.intersectPlane(plane,point)){const d=point.sub(drag.point);selected.position.copy(drag.position).add(d);const v={x:selected.position.x-base.p.x,y:selected.position.y-base.p.y,z:selected.position.z-base.p.z,scale:+$('scale').value};syncControls(v);saveCurrent();if(helper)helper.update()}}
+function bindCanvas(){engine=getEngine();if(!engine||!engine.renderer)return false;rendererCanvas=engine.renderer.domElement;const T=frame.contentWindow.THREE;ray=new T.Raycaster();plane=new T.Plane();rendererCanvas.style.touchAction='none';rendererCanvas.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;chooseAt(e.clientX,e.clientY);startDrag(e.clientX,e.clientY);if(drag)rendererCanvas.setPointerCapture(e.pointerId)});rendererCanvas.addEventListener('pointermove',e=>{if(drag)moveDrag(e.clientX,e.clientY)});const end=()=>{drag=null;saveCurrent()};rendererCanvas.addEventListener('pointerup',end);rendererCanvas.addEventListener('pointercancel',end);say('Siap. Sentuh objek 3D untuk memilih, lalu geser.');return true}
+frame.addEventListener('load',()=>{let n=0;const timer=setInterval(()=>{engine=getEngine();if(engine&&engine.renderer){clearInterval(timer);bindCanvas();if(mapId!=='suburb')switchMap(mapId);else applyMapConfig()}else if(++n>80){clearInterval(timer);say('Game gagal terhubung. Muat ulang halaman.')}},300)});
+$('map').addEventListener('change',e=>switchMap(e.target.value));$('refresh').onclick=()=>{engine=getEngine();if(engine){if(mapId==='slot-1')engine.setArena('slot-1');bindCanvas();applyMapConfig()}};
+['x','y','z','scale'].forEach(k=>$(k).addEventListener('input',()=>{if(!selected||!base)return;const v=entryNow();applySaved(v);saveCurrent();if(helper)helper.update();syncControls(v)}));
+$('save').onclick=saveGitHub;$('export').onclick=exportJSON;
+$('reset').onclick=()=>{if(!selected)return;delete ensureMap(mapId)[selectedId];applySaved({x:0,y:0,z:0,scale:1});saveCurrent();delete ensureMap(mapId)[selectedId];say('Objek dikembalikan ke posisi awal untuk map ini.')};
+$('toggle').onclick=()=>{$('panel').classList.toggle('hide');$('toggle').textContent=$('panel').classList.contains('hide')?'Tampilkan panel':'Sembunyikan'};
 readSaved();
-</script>
-</body></html>
+</script></body></html>
