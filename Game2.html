@@ -3442,7 +3442,7 @@ class DuniaErrorEngine {
     }
 
     applyVisualMapConfig(mapId) {
-        if(!this.visualConfig || !this.visualConfig.maps || !this.visualConfig.maps[mapId])return;
+        if(!this.visualConfig || !this.visualConfig.maps)return;
         if(!this.visualBaseTransforms)this.visualBaseTransforms=new Map();
         const items=this.getVisualEditableObjects();
         items.forEach(({obj})=>{
@@ -3452,7 +3452,8 @@ class DuniaErrorEngine {
             const base=this.visualBaseTransforms.get(obj);
             obj.position.copy(base.p);obj.scale.copy(base.s);
         });
-        const entries=this.visualConfig.maps[mapId].objects||{};
+        const mapConfig=this.visualConfig.maps[mapId]||{};
+        const entries=mapConfig.objects||{};
         items.forEach(({id,obj})=>{
             const v=entries[id];if(!v)return;
             const base=this.visualBaseTransforms.get(obj);
