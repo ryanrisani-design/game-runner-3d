@@ -30,7 +30,9 @@ jobs:
               core.setFailed('Invalid JSON configuration.');
               return;
             }
-            if (!config || config.version !== 2 || !config.objects || typeof config.objects !== 'object') {
+            const validV2 = config && config.version === 2 && config.objects && typeof config.objects === 'object';
+            const validV3 = config && config.version === 3 && config.maps && typeof config.maps === 'object';
+            if (!validV2 && !validV3) {
               core.setFailed('Unexpected configuration format.');
               return;
             }
