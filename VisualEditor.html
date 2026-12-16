@@ -12,7 +12,7 @@
 <div id="status">Menunggu game dimuat…</div><div class="hint">Pilih map terlebih dahulu. Setiap map dan setiap objek memiliki data edit sendiri. Geser objek di layar; gunakan slider untuk posisi presisi. Simpan membuka konfirmasi GitHub tanpa token.</div></section>
 <script>
 const frame=document.getElementById('game'),$=id=>document.getElementById(id),GH='ryanrisani-design/game-runner-3d',branch='main';
-let engine=null,mapId='suburb',selected=null,selectedId='',base=null,config={version:3,maps:{}},helper=null,drag=null,ray=null,plane=null,offset=null,rendererCanvas=null;
+let engine=null,mapId='suburb',selected=null,selectedId='',base=null,config={version:3,maps:{}},helper=null,drag=null,ray=null,plane=null,offset=null,rendererCanvas=null;const editorBases=new Map();
 const mapNames={suburb:'Kota',sunset:'Senja',candy:'Permen','slot-1':'Hutan GLB'};
 function say(t){$('status').textContent=t}
 function vec(v){return {x:v.x,y:v.y,z:v.z}}
@@ -29,7 +29,7 @@ function stableObjects(){
  }
  return a;
 }
-function getBase(obj){return {p:vec(obj.position),s:vec(obj.scale),r:vec(obj.rotation)}}
+function getBase(obj){return {p:vec(obj.position),s:vec(obj.scale),r:vec(obj.rotation)}}\nfunction rememberBases(items){items.forEach(it=>{if(!editorBases.has(it.obj))editorBases.set(it.obj,getBase(it.obj))})}
 function applySaved(entry){
  if(!selected||!base)return;
  const p=entry||{x:0,y:0,z:0,scale:1};
@@ -41,7 +41,7 @@ function entryNow(){if(!selected||!base)return null;return {x:+$('x').value,y:+$
 function syncControls(v){$('x').value=v.x;$('y').value=v.y;$('z').value=v.z;$('scale').value=v.scale;['x','y','z'].forEach(k=>$('v'+k).textContent=(+v[k]).toFixed(2));$('vs').textContent=(+v.scale).toFixed(2)}
 function saveCurrent(){if(selected&&selectedId)ensureMap(mapId)[selectedId]=entryNow()}
 function setSelection(item){
- if(helper&&engine.scene)engine.scene.remove(helper);selected=item.obj;selectedId=item.id;base=getBase(selected);
+ if(helper&&engine.scene)engine.scene.remove(helper);selected=item.obj;selectedId=item.id;rememberBases(stableObjects());base=editorBases.get(selected)||getBase(selected);
  const v=ensureMap(mapId)[selectedId]||{x:0,y:0,z:0,scale:1};applySaved(v);
  helper=new frame.contentWindow.THREE.BoxHelper(selected,0x38bdf8);engine.scene.add(helper);
  $('selected').textContent=item.name;say('Terpilih: '+item.name+' • map '+mapNames[mapId]);
@@ -62,7 +62,7 @@ function saveGitHub(){saveCurrent();const title='[VISUAL-CONFIG] Simpan pengatur
 function exportJSON(){saveCurrent();const blob=new Blob([JSON.stringify(config,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dunia-error-visual-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say('JSON berhasil diekspor.')}
 function chooseAt(clientX,clientY){if(!engine||!rendererCanvas)return;const T=frame.contentWindow.THREE,rect=rendererCanvas.getBoundingClientRect();const mouse=new T.Vector2(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);ray.setFromCamera(mouse,engine.camera);const hits=ray.intersectObjects(stableObjects().map(x=>x.obj),true);if(!hits.length)return;let hit=hits[0].object;let item=stableObjects().find(x=>x.obj===hit);while(!item&&hit.parent){hit=hit.parent;item=stableObjects().find(x=>x.obj===hit)}if(item)setSelection(item)}
 function startDrag(x,y){if(!selected)return;const T=frame.contentWindow.THREE,rect=rendererCanvas.getBoundingClientRect(),mouse=new T.Vector2(((x-rect.left)/rect.width)*2-1,-((y-rect.top)/rect.height)*2+1);ray.setFromCamera(mouse,engine.camera);plane.setFromNormalAndCoplanarPoint(engine.camera.getWorldDirection(new T.Vector3()),selected.getWorldPosition(new T.Vector3()));const point=new T.Vector3();if(ray.ray.intersectPlane(plane,point)){drag={point:point.clone(),position:selected.position.clone()}}}
-function moveDrag(x,y){if(!drag||!selected)return;const T=frame.contentWindow.THREE,rect=rendererCanvas.getBoundingClientRect(),mouse=new T.Vector2(((x-rect.left)/rect.width)*2-1,-((y-rect.top)/rect.height)*2+1);ray.setFromCamera(mouse,engine.camera);const point=new T.Vector3();if(ray.ray.intersectPlane(plane,point)){const d=point.sub(drag.point);selected.position.copy(drag.position).add(d);const v={x:selected.position.x-base.p.x,y:selected.position.y-base.p.y,z:selected.position.z-base.p.z,scale:+$('scale').value};syncControls(v);saveCurrent();if(helper)helper.update()}}
+function moveDrag(x,y){if(!drag||!selected)return;const T=frame.contentWindow.THREE,rect=rendererCanvas.getBoundingClientRect(),mouse=new T.Vector2(((x-rect.left)/rect.width)*2-1,-((y-rect.top)/rect.height)*2+1);ray.setFromCamera(mouse,engine.camera);const point=new T.Vector3();if(ray.ray.intersectPlane(plane,point)){const worldDelta=point.clone().sub(drag.point);const parent=selected.parent;if(parent){parent.updateMatrixWorld(true);const a=parent.worldToLocal(new T.Vector3(0,0,0));const b=parent.worldToLocal(worldDelta.clone());const localDelta=b.sub(a);selected.position.copy(drag.position).add(localDelta)}else selected.position.copy(drag.position).add(worldDelta);const v={x:selected.position.x-base.p.x,y:selected.position.y-base.p.y,z:selected.position.z-base.p.z,scale:+$('scale').value};syncControls(v);saveCurrent();if(helper)helper.update()}}
 function bindCanvas(){engine=getEngine();if(!engine||!engine.renderer)return false;rendererCanvas=engine.renderer.domElement;const T=frame.contentWindow.THREE;ray=new T.Raycaster();plane=new T.Plane();rendererCanvas.style.touchAction='none';rendererCanvas.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;chooseAt(e.clientX,e.clientY);startDrag(e.clientX,e.clientY);if(drag)rendererCanvas.setPointerCapture(e.pointerId)});rendererCanvas.addEventListener('pointermove',e=>{if(drag)moveDrag(e.clientX,e.clientY)});const end=()=>{drag=null;saveCurrent()};rendererCanvas.addEventListener('pointerup',end);rendererCanvas.addEventListener('pointercancel',end);say('Siap. Sentuh objek 3D untuk memilih, lalu geser.');return true}
 frame.addEventListener('load',()=>{let n=0;const timer=setInterval(()=>{engine=getEngine();if(engine&&engine.renderer){clearInterval(timer);bindCanvas();if(mapId!=='suburb')switchMap(mapId);else applyMapConfig()}else if(++n>80){clearInterval(timer);say('Game gagal terhubung. Muat ulang halaman.')}},300)});
 $('map').addEventListener('change',e=>switchMap(e.target.value));$('refresh').onclick=()=>{engine=getEngine();if(engine){if(mapId==='slot-1')engine.setArena('slot-1');bindCanvas();applyMapConfig()}};
