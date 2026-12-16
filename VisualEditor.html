@@ -29,7 +29,8 @@ function stableObjects(){
  }
  return a;
 }
-function getBase(obj){return {p:vec(obj.position),s:vec(obj.scale),r:vec(obj.rotation)}}\nfunction rememberBases(items){items.forEach(it=>{if(!editorBases.has(it.obj))editorBases.set(it.obj,getBase(it.obj))})}
+function getBase(obj){return {p:vec(obj.position),s:vec(obj.scale),r:vec(obj.rotation)}}
+function rememberBases(items){items.forEach(it=>{if(!editorBases.has(it.obj))editorBases.set(it.obj,getBase(it.obj))})}
 function applySaved(entry){
  if(!selected||!base)return;
  const p=entry||{x:0,y:0,z:0,scale:1};
@@ -52,9 +53,11 @@ function switchMap(id){
  if(id==='slot-1'){let tries=0;const wait=()=>{if(engine&&engine.forestMapLoaded){finish();applyMapConfig();return}if(++tries<60)setTimeout(wait,300);else say('Hutan belum selesai dimuat. Periksa koneksi aset.')};wait()}else{finish();applyMapConfig()}
 }
 function applyMapConfig(){
- const items=stableObjects(),entries=ensureMap(mapId);
- items.forEach(it=>{const v=entries[it.id];if(!v)return;const b=getBase(it.obj);it.obj.position.set(b.p.x+(+v.x||0),b.p.y+(+v.y||0),b.p.z+(+v.z||0));const sc=Number.isFinite(+v.scale)?+v.scale:1;it.obj.scale.set(b.s.x*sc,b.s.y*sc,b.s.z*sc)});
+ const items=stableObjects(),entries=ensureMap(mapId);rememberBases(items);
+ items.forEach(it=>{const baseTransform=editorBases.get(it.obj);it.obj.position.set(baseTransform.p.x,baseTransform.p.y,baseTransform.p.z);it.obj.scale.set(baseTransform.s.x,baseTransform.s.y,baseTransform.s.z)});
+ items.forEach(it=>{const v=entries[it.id];if(!v)return;const baseTransform=editorBases.get(it.obj);const scale=Number.isFinite(+v.scale)?+v.scale:1;it.obj.position.set(baseTransform.p.x+(+v.x||0),baseTransform.p.y+(+v.y||0),baseTransform.p.z+(+v.z||0));it.obj.scale.set(baseTransform.s.x*scale,baseTransform.s.y*scale,baseTransform.s.z*scale)});
 }
+
 function getEngine(){try{return frame.contentWindow.__duniaErrorEngine||null}catch(e){return null}}
 async function readSaved(){try{const r=await fetch('https://raw.githubusercontent.com/'+GH+'/main/visual-config.json?v='+Date.now(),{cache:'no-store'});if(r.ok){const c=await r.json();if(c.version>=3&&c.maps)config=c;else{config={version:3,maps:{suburb:{objects:{}}}};Object.entries(c.objects||{}).forEach(([k,v])=>config.maps.suburb.objects[k]={x:+v.x||0,y:+v.y||0,z:+v.z||0,scale:Number.isFinite(+v.scale)?+v.scale:1})}say('Konfigurasi GitHub dimuat. Pengaturan jalan lama dipindahkan ke map Kota.')}else say('Belum ada konfigurasi tersimpan.')}catch(e){say('Tidak bisa membaca konfigurasi: '+e.message)}}
 function encodeB64(t){const a=new TextEncoder().encode(t);let b='';a.forEach(x=>b+=String.fromCharCode(x));return btoa(b)}
